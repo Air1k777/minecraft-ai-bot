@@ -125,11 +125,11 @@ export function formatFind (result) {
     return 'World information is unavailable right now.'
   }
   if (!result.found) {
-    const exposure = result.exposedOnly ? ' exposed' : ''
+    const exposure = result.exposedOnly ? ' visible' : ''
     return `I did not find any${exposure} ${formatRegistryName(result.query)} in the searched loaded area.`
   }
 
-  const exposure = result.exposedOnly ? 'exposed ' : ''
+  const exposure = result.exposedOnly ? 'visible ' : ''
   return `I found ${exposure}${formatRegistryName(result.block)} about ${result.distance} blocks away.`
 }
 

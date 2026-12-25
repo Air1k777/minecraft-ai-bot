@@ -1,3 +1,32 @@
+const HISTORY_LIMIT = 8
+const HORIZONTAL_PROGRESS = 1
+const VERTICAL_PROGRESS = 0.9
+const STAIR_HORIZONTAL_PROGRESS = 0.4
+const RETRY_COOLDOWN_MS = 1000
+
+function snapshot (position) {
+  if (!position) {
+    return null
+  }
+  const x = Number(position.x)
+  const y = Number(position.y)
+  const z = Number(position.z)
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+    return null
+  }
+  return { x, y, z }
+}
+
+function horizontalDistance (left, right) {
+  const dx = left.x - right.x
+  const dz = left.z - right.z
+  return Math.sqrt(dx * dx + dz * dz)
+}
+
+function cellKey (position) {
+  return `${Math.floor(position.x)},${Math.floor(position.y)},${Math.floor(position.z)}`
+}
+
 /**
  * Lightweight progress watchdog used only while navigation is active.
  *
@@ -5,61 +34,90 @@
  *   now?: () => number,
  *   stuckTimeoutMs: number,
  *   maxRetries: number,
- *   progressDistance?: number
+ *   historyLimit?: number,
+ *   retryCooldownMs?: number
  * }} options
  */
 export function createRecoveryWatchdog (options) {
   const now = options.now ?? (() => Date.now())
-  const progressDistance = options.progressDistance ?? 0.6
+  const historyLimit = options.historyLimit ?? HISTORY_LIMIT
+  const retryCooldownMs = options.retryCooldownMs ?? RETRY_COOLDOWN_MS
   let lastProgressAt = now()
-  let lastPosition = null
+  let history = []
   let retries = 0
   let lastRetryAt = 0
 
-  function snapshot (position) {
-    if (!position) {
-      return null
+  function remember (position) {
+    const point = snapshot(position)
+    if (!point) {
+      return
     }
-    return { x: position.x, y: position.y, z: position.z }
+    history.push(point)
+    if (history.length > historyLimit) {
+      history.shift()
+    }
   }
 
-  function movedEnough (position) {
-    if (!lastPosition || !position) {
+  function uniqueCells () {
+    return new Set(history.map(cellKey)).size
+  }
+
+  function madeProgress (position, moving) {
+    const current = snapshot(position)
+    if (!current || history.length === 0) {
       return true
     }
-    const dx = position.x - lastPosition.x
-    const dy = position.y - lastPosition.y
-    const dz = position.z - lastPosition.z
-    return Math.sqrt(dx * dx + dy * dy + dz * dz) >= progressDistance
+    if (moving === false) {
+      return false
+    }
+
+    const origin = history[0]
+    const horizontal = horizontalDistance(origin, current)
+    const vertical = Math.abs(current.y - origin.y)
+    if (horizontal >= HORIZONTAL_PROGRESS) {
+      return true
+    }
+    if (vertical >= VERTICAL_PROGRESS && horizontal >= STAIR_HORIZONTAL_PROGRESS) {
+      return true
+    }
+    return uniqueCells() >= 3 && horizontal >= 0.8
+  }
+
+  function noteProgress (position) {
+    lastProgressAt = now()
+    history = []
+    remember(position)
   }
 
   return {
     reset (position) {
-      lastProgressAt = now()
-      lastPosition = snapshot(position)
       retries = 0
       lastRetryAt = 0
+      noteProgress(position)
     },
-    noteProgress (position) {
-      lastProgressAt = now()
-      lastPosition = snapshot(position)
-    },
+    noteProgress,
     getRetries () {
       return retries
     },
     /**
      * @param {{ position?: object, waiting?: boolean, moving?: boolean }} state
-     * @returns {'progress' | 'waiting' | 'stuck' | 'exhausted'}
+     * @returns {'progress' | 'waiting' | 'stuck' | 'cooldown' | 'exhausted'}
      */
     check (state) {
       if (state.waiting) {
-        this.noteProgress(state.position)
+        noteProgress(state.position)
         return 'waiting'
       }
 
-      if (movedEnough(state.position)) {
-        this.noteProgress(state.position)
+      remember(state.position)
+
+      if (madeProgress(state.position, state.moving)) {
+        noteProgress(state.position)
         return 'progress'
+      }
+
+      if (lastRetryAt && now() - lastRetryAt < retryCooldownMs) {
+        return 'cooldown'
       }
 
       if (now() - lastProgressAt < options.stuckTimeoutMs) {
@@ -70,14 +128,11 @@ export function createRecoveryWatchdog (options) {
         return 'exhausted'
       }
 
-      if (now() - lastRetryAt < 1000) {
-        return 'stuck'
-      }
-
       retries += 1
       lastRetryAt = now()
       lastProgressAt = now()
-      lastPosition = snapshot(state.position)
+      history = []
+      remember(state.position)
       return 'stuck'
     }
   }

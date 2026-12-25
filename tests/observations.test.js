@@ -4,8 +4,26 @@ import { observeInventory } from '../src/observations/inventory.js'
 import { observeEquipment } from '../src/observations/equipment.js'
 import { observePlayers, observeMobs } from '../src/observations/entities.js'
 import { observeBlocks } from '../src/observations/blocks.js'
+import { observeSurroundings } from '../src/observations/surroundings.js'
 import { formatInventory, formatLocationPublic, formatFind } from '../src/observations/format.js'
 import { observePlayerState } from '../src/observations/playerState.js'
+
+function requireVec3 (position) {
+  if (!position || typeof position.floored !== 'function') {
+    throw new TypeError('pos.floored is not a function')
+  }
+  return position.floored()
+}
+
+function oreBlock (position, name = 'iron_ore') {
+  const pos = requireVec3(position)
+  return {
+    name,
+    boundingBox: 'block',
+    shapes: [[0, 0, 0, 1, 1, 1]],
+    position: pos
+  }
+}
 
 function createBot (overrides = {}) {
   const slots = Array.from({ length: 46 }, () => null)
@@ -45,7 +63,10 @@ function createBot (overrides = {}) {
       foods: { 3: { name: 'apple' } }
     },
     findBlocks () { return [] },
-    blockAt () { return { name: 'air', boundingBox: 'empty' } },
+    blockAt (position) {
+      requireVec3(position)
+      return { name: 'air', boundingBox: 'empty', shapes: [] }
+    },
     ...overrides
   }
 }
@@ -140,7 +161,7 @@ describe('block observations', () => {
     assert.equal(result.reason, 'world_unavailable')
   })
 
-  it('filters hidden ores and limits results', () => {
+  it('reports visible ore and limits results', () => {
     const bot = createBot({
       findBlocks () {
         return [
@@ -149,23 +170,165 @@ describe('block observations', () => {
         ]
       },
       blockAt (position) {
-        if (position.y === 60) {
-          return { name: 'iron_ore', boundingBox: 'block' }
+        const pos = requireVec3(position)
+        if (pos.y === 60 || (pos.x === 2 && pos.y === 64 && pos.z === 0)) {
+          return oreBlock(pos)
         }
-        if (position.x === 2 && position.y === 64) {
-          return { name: 'iron_ore', boundingBox: 'block' }
+        if (pos.x === 2 && pos.y === 65) {
+          return { name: 'air', boundingBox: 'empty', shapes: [], position: pos }
         }
-        if (position.x === 2 && position.y === 65) {
-          return { name: 'air', boundingBox: 'empty' }
-        }
-        return { name: 'stone', boundingBox: 'block' }
+        return { name: 'stone', boundingBox: 'block', shapes: [[0, 0, 0, 1, 1, 1]], position: pos }
+      },
+      canSeeBlock (block) {
+        return block.position.x === 2 && block.position.y === 64
       }
     })
     const result = observeBlocks(bot, { block: 'iron', radius: 16, maxResults: 1 })
     assert.equal(result.found, true)
     assert.equal(result.results.length, 1)
     assert.equal(result.exposedOnly, true)
+    assert.match(formatFind(result), /visible iron ore/)
     assert.doesNotMatch(formatFind(result), /X:|Y:|Z:|-?\d+ -?\d+ -?\d+/)
+  })
+
+  it('does not report ore behind a solid wall', () => {
+    const bot = createBot({
+      findBlocks () {
+        return [{ x: 4, y: 64, z: 0 }]
+      },
+      blockAt (position) {
+        const pos = requireVec3(position)
+        if (pos.x === 4 && pos.y === 64 && pos.z === 0) {
+          return oreBlock(pos)
+        }
+        if (pos.x === 4 && pos.y === 65) {
+          return { name: 'air', boundingBox: 'empty', shapes: [], position: pos }
+        }
+        return { name: 'stone', boundingBox: 'block', shapes: [[0, 0, 0, 1, 1, 1]], position: pos }
+      },
+      canSeeBlock () {
+        return false
+      }
+    })
+    const result = observeBlocks(bot, { block: 'iron_ore', radius: 16, maxResults: 8 })
+    assert.equal(result.found, false)
+  })
+
+  it('does not report ore exposed only inside a hidden cave', () => {
+    const bot = createBot({
+      findBlocks () {
+        return [{ x: 6, y: 60, z: 0 }]
+      },
+      blockAt (position) {
+        const pos = requireVec3(position)
+        if (pos.x === 6 && pos.y === 60 && pos.z === 0) {
+          return oreBlock(pos)
+        }
+        if (pos.x === 6 && pos.y === 61) {
+          return { name: 'cave_air', boundingBox: 'empty', shapes: [], position: pos }
+        }
+        return { name: 'stone', boundingBox: 'block', shapes: [[0, 0, 0, 1, 1, 1]], position: pos }
+      },
+      canSeeBlock () {
+        return false
+      }
+    })
+    const result = observeBlocks(bot, { block: 'iron_ore', radius: 16, maxResults: 8 })
+    assert.equal(result.found, false)
+  })
+
+  it('does not report ore when visibility information is missing', () => {
+    const bot = createBot({
+      findBlocks () {
+        return [{ x: 2, y: 64, z: 0 }]
+      },
+      blockAt (position) {
+        const pos = requireVec3(position)
+        if (pos.x === 2 && pos.y === 64) {
+          return oreBlock(pos)
+        }
+        return { name: 'air', boundingBox: 'empty', shapes: [], position: pos }
+      }
+    })
+    const result = observeBlocks(bot, { block: 'iron_ore', radius: 16, maxResults: 8 })
+    assert.equal(result.found, false)
+  })
+
+  it('skips unloaded ore candidates and keeps searching', () => {
+    const bot = createBot({
+      findBlocks () {
+        return [
+          { x: 2, y: 64, z: 0 },
+          { x: 5, y: 64, z: 0 }
+        ]
+      },
+      blockAt (position) {
+        const pos = requireVec3(position)
+        if (pos.x === 2 && pos.y === 64) {
+          return null
+        }
+        if (pos.x === 5 && pos.y === 64 && pos.z === 0) {
+          return oreBlock(pos)
+        }
+        return { name: 'air', boundingBox: 'empty', shapes: [], position: pos }
+      },
+      canSeeBlock (block) {
+        return block.position.x === 5
+      }
+    })
+    const result = observeBlocks(bot, { block: 'iron_ore', radius: 16, maxResults: 8 })
+    assert.equal(result.found, true)
+    assert.equal(result.results[0].position.x, 5)
+  })
+
+  it('does not let hidden ore hide a later visible candidate', () => {
+    const bot = createBot({
+      findBlocks () {
+        return [
+          { x: 2, y: 64, z: 0 },
+          { x: 8, y: 64, z: 0 }
+        ]
+      },
+      blockAt (position) {
+        const pos = requireVec3(position)
+        if ((pos.x === 2 || pos.x === 8) && pos.y === 64 && pos.z === 0) {
+          return oreBlock(pos)
+        }
+        return { name: 'stone', boundingBox: 'block', shapes: [[0, 0, 0, 1, 1, 1]], position: pos }
+      },
+      canSeeBlock (block) {
+        return block.position.x === 8
+      }
+    })
+    const result = observeBlocks(bot, { block: 'iron_ore', radius: 16, maxResults: 1 })
+    assert.equal(result.found, true)
+    assert.equal(result.results[0].position.x, 8)
+  })
+})
+
+describe('surroundings observations', () => {
+  it('reads nearby hazards with Vec3 blockAt arguments', () => {
+    const bot = createBot({
+      entity: {
+        position: { x: 0.5, y: 64, z: 0.5 },
+        onGround: true,
+        isInWater: false
+      },
+      blockAt (position) {
+        const pos = requireVec3(position)
+        if (pos.x === 1 && pos.y === 64 && pos.z === 0) {
+          return { name: 'lava', boundingBox: 'empty', shapes: [] }
+        }
+        return { name: 'air', boundingBox: 'empty', shapes: [] }
+      }
+    })
+    const result = observeSurroundings(bot, {
+      observationRadius: 24,
+      blockSearchRadius: 16,
+      maxSearchResults: 8
+    })
+    assert.equal(result.ok, true)
+    assert.deepEqual(result.hazards, ['lava'])
   })
 })
 

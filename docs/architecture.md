@@ -43,6 +43,7 @@ rejects versions newer than 26.1.
 | `src/config.js` | Validates environment configuration |
 | `src/logger.js` | Console logging and untrusted text sanitization |
 | `src/minecraft/createBot.js` | Creates the Mineflayer client and loads Pathfinder |
+| `src/minecraft/positions.js` | Converts coordinates into Mineflayer-compatible `Vec3` values |
 | `src/minecraft/events.js` | Connection lifecycle and player chat intake |
 | `src/minecraft/chatContent.js` | Extracts original player-authored chat content |
 | `src/minecraft/chatIntake.js` | Rejects system, empty, or non-chat messages |

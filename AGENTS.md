@@ -26,6 +26,7 @@ the user explicitly requests that phase.
 - Node.js (project target: 24 LTS; Mineflayer requires Node.js >= 22)
 - Modern JavaScript with ES modules
 - Mineflayer and Mineflayer Pathfinder
+- vec3, declared directly because Mineflayer world APIs require Vec3 positions
 - ViaProxy for protocol translation while Mineflayer lacks native 26.2 support
 - Native Node.js environment variables (`--env-file`)
 - Native Node.js test runner

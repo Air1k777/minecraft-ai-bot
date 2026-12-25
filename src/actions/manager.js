@@ -214,6 +214,10 @@ export function createActionManager (options) {
       moving: options.bot.pathfinder?.isMoving?.() === true
     })
 
+    if (result === 'cooldown') {
+      return
+    }
+
     if (result === 'stuck') {
       state = 'recovering'
       currentAction = 'recover'

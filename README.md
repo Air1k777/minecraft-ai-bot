@@ -18,6 +18,7 @@ observation and navigation still need a gameplay pass after these changes.
 - ES modules and modern JavaScript
 - Mineflayer 4.39.1
 - Mineflayer Pathfinder 2.4.5
+- vec3 0.1.10, required because Mineflayer `blockAt()` needs `Vec3` positions
 - ViaProxy 3.5.1 for protocol translation
 - Native Node.js `--env-file` support
 - Native Node.js test runner
@@ -250,6 +251,8 @@ npm.cmd run test:ai
 - Pathfinder hazard avoidance is conservative, not perfect.
 - Follow and come require the owner to be visible to the bot.
 - Searches only see loaded chunks and a bounded radius.
+- Ore searches report only blocks with Mineflayer line of sight.
+- `goto` requires a loaded, standable destination with supporting terrain.
 - Citizens NPCs may appear as player entities and cannot be identified reliably.
 - Commands are accepted only from public player chat whose sender UUID matches
   `OWNER_UUID`. The application trusts Paper and ViaProxy to provide that UUID.

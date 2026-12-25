@@ -1,3 +1,4 @@
+import { asVec3 } from '../minecraft/positions.js'
 import { observeBlocks } from './blocks.js'
 import { observeMobs, observePlayers } from './entities.js'
 import { observePlayerState } from './playerState.js'
@@ -23,19 +24,17 @@ function timeLabel (bot) {
 }
 
 function nearbyHazards (bot, radius = 4) {
-  const origin = bot?.entity?.position
+  const origin = asVec3(bot?.entity?.position)
   if (!origin || typeof bot.blockAt !== 'function') {
     return []
   }
 
   const found = new Set()
-  const startX = Math.floor(origin.x) - radius
-  const startY = Math.floor(origin.y) - 1
-  const startZ = Math.floor(origin.z) - radius
-  for (let x = startX; x <= startX + radius * 2; x += 1) {
-    for (let y = startY; y <= startY + 3; y += 1) {
-      for (let z = startZ; z <= startZ + radius * 2; z += 1) {
-        const block = bot.blockAt({ x, y, z })
+  const base = origin.floored()
+  for (let dx = -radius; dx <= radius; dx += 1) {
+    for (let dy = -1; dy <= 2; dy += 1) {
+      for (let dz = -radius; dz <= radius; dz += 1) {
+        const block = bot.blockAt(base.offset(dx, dy, dz))
         if (block && HAZARD_NAMES.has(block.name)) {
           found.add(block.name)
         }

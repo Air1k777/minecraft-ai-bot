@@ -116,7 +116,8 @@ as Administrator.
 Mineflayer authentication libraries (`GHSA-w5hq-g745-h8pq`). The suggested
 `npm audit fix --force` would install an incompatible ancient Mineflayer and was
 not run. Direct dependencies remain pinned to `mineflayer@4.39.1` and
-`mineflayer-pathfinder@2.4.5`.
+`mineflayer-pathfinder@2.4.5`, and `vec3@0.1.10`. `vec3` is declared directly
+because Mineflayer world lookups require `Vec3` instances with `floored()`.
 
 Phase 1 does not use Mineflayer Microsoft login, which reduces exposure to that
 auth path, but the vulnerable transitive packages are still installed.

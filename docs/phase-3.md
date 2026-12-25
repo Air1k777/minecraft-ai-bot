@@ -49,8 +49,11 @@ the factual reply. Model text is never treated as an observation.
 - `food`: items listed in the current Minecraft food registry
 - `pickaxe` / `weapon`: maintained suffix mappings
 
-Ore searches report only exposed or otherwise observable ore. Hidden underground
-ore is not announced.
+Ore searches report only ore with Mineflayer line of sight (`canSeeBlock`).
+Adjacent air is not enough. Hidden underground ore, ore behind a wall, and ore
+inside an unseen cave are not announced. If visibility cannot be established,
+the ore is omitted. Hidden candidates do not stop the search from considering
+other nearby ores, within the bounded candidate limit.
 
 ## Follow versus come
 
@@ -63,9 +66,13 @@ Waiting inside follow range is not treated as being stuck.
 ## Coordinate navigation
 
 `!bot goto` accepts exactly three signed integers. The destination must be in
-the current dimension, within `NAVIGATION_MAX_DISTANCE`, loaded, and not inside
-known dangerous blocks. Coordinates typed in public chat are visible to other
-players. The AI cannot invent coordinates. `goto` remains a direct command.
+the current dimension, within `NAVIGATION_MAX_DISTANCE`, loaded, and standable:
+the feet and head spaces must be occupiable, the block below must provide
+supporting collision, and known hazards or liquids are rejected. Slabs and
+stairs are accepted only when their collision shapes leave a conservative
+standing surface. Unknown or unloaded block data is rejected. Coordinates typed
+in public chat are visible to other players. The AI cannot invent coordinates.
+`goto` remains a direct command.
 
 ## Navigation and recovery
 
@@ -74,8 +81,16 @@ parkour, and door opening stay disabled. Ordinary walking, jumping onto
 reachable blocks, and sprinting remain enabled.
 
 If the bot is trying to move and makes no meaningful progress for about 5
-seconds, it clears controls and requests a fresh route, up to 3 times. After
-that it stops and reports that no safe path was found.
+seconds, it clears controls and requests a fresh route, up to 3 times. Progress
+means horizontal movement of about 1 block, a stair-like climb, or travel
+through several distinct block positions. Jumping in place and short
+oscillation do not reset the stuck timer. Repeated Pathfinder failure events
+cannot burn through the retry limit during the recovery cooldown. After the
+retry limit is exhausted, the bot stops and reports that no safe path was
+found.
+
+Starting navigation is acceptance of the command, not arrival. Arrival is
+reported only after the bot is actually close to the destination.
 
 `!bot stop` invalidates the current navigation generation, clears goals,
 controls, listeners' active objective, and watchdog timers.
@@ -84,7 +99,11 @@ controls, listeners' active objective, and watchdog timers.
 
 - Only loaded world data is searched.
 - Search radius and result counts are bounded.
-- Nearby detection is not the same as line of sight, except for ore exposure.
+- Nearby detection is not the same as line of sight, except for ore searches,
+  which require Mineflayer `canSeeBlock`.
+- Ore candidate collection is bounded; a large number of hidden ores can still
+  hide a farther visible ore beyond that candidate cap.
+- Destination checks inspect only the feet, head, and supporting blocks.
 - No hostile mobs currently loaded does not mean the area is safe.
 - Citizens NPCs may appear as player entities.
 - Hazard avoidance is conservative, not perfect.

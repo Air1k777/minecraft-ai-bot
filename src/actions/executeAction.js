@@ -43,6 +43,10 @@ function findPlayerByUuid (bot, uuid) {
   return { uuid: entity.uuid, username: entity.username ?? 'owner', entity }
 }
 
+function actionOutcome (ok, reason, accepted, completed) {
+  return { ok, reason, accepted, completed }
+}
+
 function observationOptions (config) {
   return {
     observationRadius: config.observationRadius ?? 24,
@@ -151,51 +155,65 @@ export async function executeApprovedAction (deps, request) {
       deps.logger.observation?.('Surroundings inspected')
       return { ok: result.ok, reason: result.ok ? 'surroundings' : result.reason }
     }
-    case 'jump':
-      await deps.actions.jump()
+    case 'jump': {
+      const accepted = await deps.actions.jump()
+      if (accepted === false) {
+        return actionOutcome(false, 'jump_unavailable', false, false)
+      }
       deps.chat.send('Jumping.')
-      return { ok: true, reason: 'jump' }
-    case 'look':
+      return actionOutcome(true, 'jump', true, true)
+    }
+    case 'look': {
       if (!owner?.entity) {
         deps.chat.send('I cannot see you right now.')
-        return { ok: false, reason: 'look_unavailable' }
+        return actionOutcome(false, 'look_unavailable', false, false)
       }
-      await deps.actions.look(owner)
-      return { ok: true, reason: 'look' }
+      const accepted = await deps.actions.look(owner)
+      if (accepted === false) {
+        return actionOutcome(false, 'look_unavailable', false, false)
+      }
+      return actionOutcome(true, 'look', true, true)
+    }
     case 'follow':
       if (!owner?.entity) {
         deps.chat.send('I cannot see you right now.')
-        return { ok: false, reason: 'follow_unavailable' }
+        return actionOutcome(false, 'follow_unavailable', false, false)
       }
-      deps.actions.follow(owner)
-      return { ok: true, reason: 'follow' }
+      if (deps.actions.follow(owner) === false) {
+        return actionOutcome(false, 'follow_unavailable', false, false)
+      }
+      return actionOutcome(true, 'follow', true, false)
     case 'come':
       if (!owner?.entity) {
         deps.chat.send('I cannot see you right now.')
-        return { ok: false, reason: 'come_unavailable' }
+        return actionOutcome(false, 'come_unavailable', false, false)
       }
-      deps.actions.come(owner)
-      return { ok: true, reason: 'come' }
+      if (deps.actions.come(owner) === false) {
+        return actionOutcome(false, 'come_unavailable', false, false)
+      }
+      return actionOutcome(true, 'come', true, deps.actions.getState?.() !== 'navigating')
     case 'goto': {
       const x = parseCoordinate(args[0])
       const y = parseCoordinate(args[1])
       const z = parseCoordinate(args[2])
       if (x == null || y == null || z == null || !isValidWorldXZ(x) || !isValidWorldXZ(z)) {
         deps.chat.send('Use three valid integer coordinates.')
-        return { ok: false, reason: 'invalid_coordinates' }
+        return actionOutcome(false, 'invalid_coordinates', false, false)
       }
       const bounds = dimensionYBounds(deps.bot)
       if (y < bounds.minY || y > bounds.maxY) {
         deps.chat.send('That Y coordinate is outside this dimension.')
-        return { ok: false, reason: 'invalid_coordinates' }
+        return actionOutcome(false, 'invalid_coordinates', false, false)
       }
-      deps.actions.goto({ x, y, z })
-      return { ok: true, reason: 'goto' }
+      if (deps.actions.goto({ x, y, z }) === false) {
+        return actionOutcome(false, 'goto_rejected', false, false)
+      }
+      return actionOutcome(true, 'goto', true, deps.actions.getState?.() !== 'navigating')
     }
     case 'stop':
       deps.actions.stop(request.source === 'ai' ? 'ai_stop' : 'owner_stop')
       deps.chat.send(request.source === 'ai' ? 'I stopped moving.' : 'Stopped.')
-      return { ok: true, reason: 'stop' }
+      return actionOutcome(true, 'stop', true, true)
     default:
       deps.chat.send('I cannot do that yet.')
       return { ok: false, reason: 'unsupported_action' }

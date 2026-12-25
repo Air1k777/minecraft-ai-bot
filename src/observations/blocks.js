@@ -1,39 +1,33 @@
+import { asVec3 } from '../minecraft/positions.js'
 import { isOreName, namesForCategory, resolveFilter } from './categories.js'
 import { distanceBetween, roundDistance } from './names.js'
 
-const AIR_NAMES = new Set(['air', 'cave_air', 'void_air'])
+const MAX_ORE_CANDIDATES = 64
 
-function isAirLike (block) {
-  return !block || AIR_NAMES.has(block.name) || block.boundingBox === 'empty'
+function readBlock (bot, position) {
+  const vec = asVec3(position)
+  if (!vec || typeof bot?.blockAt !== 'function') {
+    return null
+  }
+  return bot.blockAt(vec)
 }
 
-function isExposed (bot, position) {
-  const offsets = [
-    [1, 0, 0], [-1, 0, 0],
-    [0, 1, 0], [0, -1, 0],
-    [0, 0, 1], [0, 0, -1]
-  ]
-
-  for (const [x, y, z] of offsets) {
-    const neighbor = bot.blockAt?.(position.offset?.(x, y, z) ?? {
-      x: position.x + x,
-      y: position.y + y,
-      z: position.z + z
-    })
-    if (neighbor && isAirLike(neighbor)) {
-      return true
-    }
+/**
+ * Ore visibility requires Mineflayer line of sight. Adjacent air is not enough.
+ *
+ * @param {object} bot
+ * @param {object | null} block
+ * @returns {boolean}
+ */
+function isVisibleBlock (bot, block) {
+  if (!block?.position || typeof bot.canSeeBlock !== 'function') {
+    return false
   }
-
-  const block = bot.blockAt?.(position)
-  if (block && typeof bot.canSeeBlock === 'function') {
-    try {
-      return bot.canSeeBlock(block) === true
-    } catch {
-      return false
-    }
+  try {
+    return bot.canSeeBlock(block) === true
+  } catch {
+    return false
   }
-  return false
 }
 
 function matchingIds (registry, names) {
@@ -42,8 +36,15 @@ function matchingIds (registry, names) {
     .filter((id) => Number.isInteger(id))
 }
 
+function candidateCount (maxResults, requireVisibility) {
+  if (!requireVisibility) {
+    return Math.max(maxResults * 4, maxResults)
+  }
+  return Math.min(MAX_ORE_CANDIDATES, Math.max(maxResults * 8, maxResults))
+}
+
 /**
- * Searches loaded blocks with a bounded radius. Ore results must be exposed.
+ * Searches loaded blocks with a bounded radius. Ore results must be visible.
  *
  * @param {object} bot
  * @param {{ block: string, radius: number, maxResults: number }} options
@@ -76,42 +77,42 @@ export function observeBlocks (bot, options) {
     return { ok: false, reason: 'unknown_block' }
   }
 
+  const requireVisibility = names.some((name) => isOreName(name))
   let positions
   try {
     positions = bot.findBlocks({
       matching: ids,
       maxDistance: options.radius,
-      count: Math.max(options.maxResults * 4, options.maxResults)
+      count: candidateCount(options.maxResults, requireVisibility)
     }) ?? []
   } catch {
     return { ok: false, reason: 'world_unavailable' }
   }
 
-  const requireExposure = names.some((name) => isOreName(name))
   const matches = []
   for (const position of positions) {
-    if (!position) {
+    const vec = asVec3(position)
+    if (!vec) {
       continue
     }
-    const block = bot.blockAt?.(position)
+    const block = readBlock(bot, vec)
     if (!block) {
       continue
     }
-    if (requireExposure && !isExposed(bot, position)) {
+    if (requireVisibility && !isVisibleBlock(bot, block)) {
       continue
     }
-    const distance = distanceBetween(bot.entity.position, position)
+    const distance = distanceBetween(bot.entity.position, vec)
     if (distance == null) {
       continue
     }
     matches.push({
       name: block.name ?? filter.name,
       distance,
-      exposed: requireExposure ? true : isExposed(bot, position),
       position: {
-        x: Math.floor(position.x),
-        y: Math.floor(position.y),
-        z: Math.floor(position.z)
+        x: Math.floor(vec.x),
+        y: Math.floor(vec.y),
+        z: Math.floor(vec.z)
       }
     })
   }
@@ -127,7 +128,7 @@ export function observeBlocks (bot, options) {
     count: matches.length,
     block: nearest?.name ?? null,
     distance: nearest ? roundDistance(nearest.distance) : null,
-    exposedOnly: requireExposure,
+    exposedOnly: requireVisibility,
     results: limited.map((entry) => ({
       name: entry.name,
       distance: roundDistance(entry.distance),

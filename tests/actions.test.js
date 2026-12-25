@@ -35,8 +35,11 @@ function createFakeBot () {
     async lookAt () {},
     on () {},
     removeListener () {},
-    blockAt () {
-      return { name: 'air', boundingBox: 'empty' }
+    blockAt (position) {
+      if (!position || typeof position.floored !== 'function') {
+        throw new TypeError('pos.floored is not a function')
+      }
+      return { name: 'air', boundingBox: 'empty', shapes: [] }
     },
     registry: {
       blocksByName: {
