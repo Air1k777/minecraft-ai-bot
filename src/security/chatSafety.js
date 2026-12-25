@@ -26,3 +26,31 @@ export function assertSafeOutgoingChat (message) {
 
   return cleaned
 }
+
+/**
+ * Validates a model-generated public chat reply.
+ * The reply must not become a slash command, a second chat line, or a bot command.
+ *
+ * @param {unknown} message
+ * @param {string} commandPrefix
+ * @param {number} [maxLength]
+ * @returns {string}
+ */
+export function assertSafeAiReply (message, commandPrefix, maxLength = 200) {
+  if (typeof message !== 'string') {
+    throw new Error('AI reply must be a string.')
+  }
+  if (/[\r\n]/.test(message)) {
+    throw new Error('AI reply must be a single line.')
+  }
+
+  const cleaned = assertSafeOutgoingChat(message)
+  if (cleaned.length > maxLength) {
+    throw new Error('AI reply exceeds the safe length limit.')
+  }
+  if (cleaned.toLowerCase().startsWith(String(commandPrefix).toLowerCase())) {
+    throw new Error('AI reply must not start with the command prefix.')
+  }
+
+  return cleaned
+}

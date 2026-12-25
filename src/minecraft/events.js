@@ -48,6 +48,7 @@ function findUsernameByUuid (bot, uuid) {
  *   logger: ReturnType<import('../logger.js').createLogger>,
  *   actions: ReturnType<import('../actions/manager.js').createActionManager>,
  *   onChat?: (event: { senderUuid: string | null, message: string }) => void,
+ *   onInterrupt?: (reason: string, uuid?: string | null) => void,
  *   commandPrefix?: string,
  *   identifyOnly?: boolean
  * }} options
@@ -68,6 +69,7 @@ export function registerBotEvents (options) {
   })
 
   bot.on('respawn', () => {
+    options.onInterrupt?.('respawn')
     actions.stop('respawn')
     actions.markSpawned()
     logger.info('Bot respawned')
@@ -75,6 +77,7 @@ export function registerBotEvents (options) {
   })
 
   bot.on('death', () => {
+    options.onInterrupt?.('death')
     actions.stop('death')
     logger.warn('Bot died')
   })
@@ -88,12 +91,14 @@ export function registerBotEvents (options) {
   })
 
   bot.on('end', (reason) => {
+    options.onInterrupt?.('disconnect')
     actions.markDisconnected()
     logger.info(`Disconnected${reason ? `: ${sanitizeLogText(reason)}` : ''}`)
   })
 
   bot.on('playerLeft', (player) => {
     if (player?.uuid) {
+      options.onInterrupt?.('player_left', player.uuid)
       actions.handleTargetLost(player.uuid)
     }
   })

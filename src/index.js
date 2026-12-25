@@ -1,4 +1,4 @@
-import { loadConfig, ConfigError } from './config.js'
+import { loadConfig, ConfigError, normalizeUuid } from './config.js'
 import { createLogger } from './logger.js'
 import { createBot, describeConnectionError } from './minecraft/createBot.js'
 import { registerBotEvents } from './minecraft/events.js'
@@ -6,6 +6,9 @@ import { createChatActions } from './actions/chat.js'
 import { createActionManager } from './actions/manager.js'
 import { createRateLimiter } from './security/rateLimit.js'
 import { createCommandHandler } from './commands/handleCommand.js'
+import { createOllamaClient } from './ai/ollamaClient.js'
+import { createAiSession } from './ai/aiSession.js'
+import { interpretInstruction } from './ai/interpretInstruction.js'
 
 function start () {
   let config
@@ -20,6 +23,11 @@ function start () {
 
   const logger = createLogger(config.logLevel)
   logger.info('Starting Minecraft bot')
+  if (config.aiEnabled) {
+    logger.info(`AI enabled: ${config.aiProvider} / ${config.aiModel}`)
+  } else {
+    logger.info('AI disabled')
+  }
 
   const { bot, endpoint } = createBot(config)
   logger.info(`Connecting to ${endpoint.label}`)
@@ -27,13 +35,33 @@ function start () {
   const chat = createChatActions({ bot, logger })
   const actions = createActionManager({ bot, logger, chat })
   const rateLimiter = createRateLimiter()
+  const aiSession = createAiSession()
+  const ollamaClient = config.aiEnabled
+    ? createOllamaClient({
+      baseUrl: config.aiBaseUrl,
+      model: config.aiModel,
+      thinking: config.aiThinking,
+      temperature: config.aiTemperature,
+      timeoutMs: config.aiTimeoutMs,
+      maxOutputTokens: config.aiMaxOutputTokens
+    })
+    : null
+
   const handleIncomingChat = createCommandHandler({
     config,
     logger,
     rateLimiter,
     chat,
     actions,
-    bot
+    bot,
+    aiSession,
+    interpretInstruction: ollamaClient
+      ? (request) => interpretInstruction({
+        ...request,
+        client: ollamaClient,
+        logger
+      })
+      : undefined
   })
 
   registerBotEvents({
@@ -41,6 +69,18 @@ function start () {
     logger,
     actions,
     commandPrefix: config.commandPrefix,
+    onInterrupt (reason, uuid) {
+      if (reason === 'player_left') {
+        try {
+          if (!uuid || normalizeUuid(uuid) !== config.ownerUuid) {
+            return
+          }
+        } catch {
+          return
+        }
+      }
+      handleIncomingChat.cancelPendingAi()
+    },
     onChat (event) {
       handleIncomingChat(event).catch((error) => {
         logger.error(error instanceof Error ? error.message : 'Command handling failed')
@@ -59,6 +99,7 @@ function start () {
     }
     shuttingDown = true
     logger.info(`Shutting down after ${signal}`)
+    handleIncomingChat.cancelPendingAi()
     actions.stop('shutdown')
     actions.markDisconnected()
     try {

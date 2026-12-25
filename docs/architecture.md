@@ -1,7 +1,7 @@
 # Architecture
 
-This document describes the Phase 1 design and the later phases that are planned
-but not implemented.
+This document describes the current Phase 2 design and the later phases that
+are planned but not implemented.
 
 ## Current architecture
 
@@ -11,8 +11,12 @@ Authorized player chat
         v
 Command parser -> authorization / allowlist / rate limit
         |
-        v
-Action manager -> Mineflayer + Pathfinder
+        +--> direct command ------------------+
+        |                                     |
+        +--> natural language -> AI layer ----+
+                                              |
+                                              v
+                               Action manager -> Mineflayer + Pathfinder
         |
         v
 Local ViaProxy (127.0.0.1:25568)
@@ -40,13 +44,18 @@ rejects versions newer than 26.1.
 | `src/minecraft/chatContent.js` | Extracts original player-authored chat content |
 | `src/minecraft/chatIntake.js` | Rejects system, empty, or non-chat messages |
 | `src/commands/parseCommand.js` | Parses prefixed commands |
-| `src/commands/handleCommand.js` | Dispatches allowlisted commands |
+| `src/commands/handleCommand.js` | Dispatches direct commands and natural-language requests |
+| `src/ai/ollamaClient.js` | Calls the configured Ollama `/api/chat` endpoint |
+| `src/ai/interpretInstruction.js` | Builds a prompt and validates one model decision |
+| `src/ai/responseSchema.js` | Structured AI action schema and validation |
+| `src/ai/systemPrompt.js` | Concise system prompt |
+| `src/ai/aiSession.js` | One in-flight request, cancellation, and stale-response protection |
 | `src/actions/chat.js` | Sends predefined safe chat |
 | `src/actions/movement.js` | Conservative Pathfinder and look/jump helpers |
-| `src/actions/manager.js` | Phase 1 action state and cancellation |
+| `src/actions/manager.js` | Action state and cancellation |
 | `src/security/*` | Authorization, allowlisting, rate limits, chat safety |
 
-There are no AI, memory, or task modules in Phase 1.
+There are no memory or task modules yet.
 
 ## Startup flow
 
@@ -71,30 +80,29 @@ There are no AI, memory, or task modules in Phase 1.
 2. Original player-authored content is extracted. Unsigned LPC formatting and
    decorated display names are ignored.
 3. The sender UUID from the chat event is required.
-4. The UUID must match `OWNER_UUID`.
-5. The command must be on the allowlist.
-6. Ordinary commands are rate limited. `stop` is exempt.
-7. The action manager executes a predefined function. Mineflayer methods are
-   never selected from chat text.
+4. The UUID must match `OWNER_UUID`. Authorization happens before any AI call.
+5. Exact allowlisted commands run immediately and bypass AI.
+6. Other prefixed natural-language messages go to the AI interpreter when AI is
+   enabled.
+7. Ordinary commands are rate limited. `stop` is exempt.
+8. The action manager executes a predefined function. Mineflayer methods are
+   never selected from chat text or model output.
 
 If original player content or a valid sender UUID cannot be established,
 commands stay disabled. The application trusts Paper and ViaProxy to provide
 the sender UUID.
 
-## Future AI integration
+## AI integration
 
-Planned, not implemented:
+Implemented in Phase 2:
 
 - Ollama adapter independent of Mineflayer
 - Structured JSON action requests
-- Validation of model output against the same allowlist
+- Validation of model output against the AI action allowlist
 - Offline fallback when the model is unavailable
 
-The AI layer must never receive a Mineflayer bot instance.
-
-Future configuration may include `AI_PROVIDER`, `AI_MODEL`, `AI_BASE_URL`, and
-`AI_TIMEOUT_MS`. Changing the model or host computer should require only those
-settings.
+The AI layer never receives a Mineflayer bot instance. Changing `AI_BASE_URL`
+or `AI_MODEL` is enough to point at another local or later remote endpoint.
 
 ## Future SQLite integration
 
@@ -105,8 +113,8 @@ for a later phase. No database is created now.
 
 The Minecraft bot, ViaProxy, security checks, and later SQLite storage stay on
 the Windows computer that hosts the server. Inference can later move to another
-computer over a private network such as Tailscale. That work is not part of
-Phase 1.
+computer over a private network such as Tailscale. Remote deployment is not
+implemented yet.
 
 ## Important decisions
 

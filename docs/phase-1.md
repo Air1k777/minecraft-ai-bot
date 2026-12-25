@@ -49,9 +49,8 @@ Complete this only after ViaProxy and `.env` are configured.
 
 ## Outstanding issues
 
-- Live connection and chat receipt have been observed by the operator.
-- Live command execution, movement, and following still need verification after
-  UUID-only authorization.
+- The operator reports that Phase 1 live connection, chat, and UUID-authorized
+  commands are working.
 - `npm audit` reports moderate transitive `uuid` advisories.
 - This implementation environment had Node.js 22.17.0 on PATH; the project
   target remains Node.js 24 LTS.

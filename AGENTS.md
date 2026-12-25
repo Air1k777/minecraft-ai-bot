@@ -14,8 +14,9 @@ internals.
 
 ## Current development phase
 
-**Phase 1 — basic bot.** Connection, authorization, prefixed chat commands,
-conservative movement, and emergency stop.
+**Phase 2 — local AI integration.** Phase 1 connection, authorization, prefixed
+commands, conservative movement, and emergency stop remain required. Phase 2
+adds natural-language interpretation through a configured Ollama endpoint.
 
 Do not implement later phases unless the user explicitly requests that phase.
 
@@ -27,9 +28,10 @@ Do not implement later phases unless the user explicitly requests that phase.
 - ViaProxy for protocol translation while Mineflayer lacks native 26.2 support
 - Native Node.js environment variables (`--env-file`)
 - Native Node.js test runner
+- Native Node.js `fetch` for the configured Ollama HTTP API
 
-Do not install or implement yet: Ollama, SQLite, Tailscale, Docker, TypeScript,
-LangChain, Express, or general-purpose AI agent frameworks.
+Do not install or implement yet: SQLite, Tailscale, Docker, TypeScript,
+LangChain, Express, an Ollama SDK, or general-purpose AI agent frameworks.
 
 ## Architecture boundaries
 
@@ -42,8 +44,10 @@ Keep these responsibilities independent:
   rate limiting, emergency stop.
 - **Commands layer** (`src/commands/`): parse and dispatch prefixed chat commands
   through the security layer.
+- **AI layer** (`src/ai/`): Ollama communication, prompt construction, and
+  structured response validation.
 
-Future layers (AI, memory, tasks) must be added as separate modules. The AI
+Future layers (memory, tasks) must be added as separate modules. The AI
 layer must never receive a Mineflayer bot instance.
 
 Do not create empty placeholder modules for unimplemented phases.
@@ -125,6 +129,7 @@ Update the relevant files when behavior changes:
 - `docs/architecture.md`
 - `docs/security.md`
 - `docs/phase-1.md`
+- `docs/phase-2.md`
 
 Distinguish implemented behavior from planned behavior. Do not claim live
 Minecraft testing that was not performed.

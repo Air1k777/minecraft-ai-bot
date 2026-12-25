@@ -69,6 +69,21 @@ describe('configuration validation', () => {
     assert.equal(config.ownerUuid, null)
   })
 
+  it('loads default AI settings without enabling AI', () => {
+    const config = loadConfig(validEnv)
+    assert.equal(config.aiEnabled, false)
+    assert.equal(config.aiProvider, 'ollama')
+    assert.equal(config.aiBaseUrl, 'http://127.0.0.1:11434')
+    assert.equal(config.aiModel, 'qwen3:4b')
+  })
+
+  it('rejects a non-HTTP AI endpoint', () => {
+    assert.throws(
+      () => loadConfig({ ...validEnv, AI_BASE_URL: 'file:///tmp/ollama' }),
+      (error) => error instanceof ConfigError && /AI_BASE_URL/.test(error.message)
+    )
+  })
+
   it('does not include secret values in error messages', () => {
     try {
       loadConfig({ ...validEnv, OWNER_UUID: 'not-a-uuid-secret-value' })

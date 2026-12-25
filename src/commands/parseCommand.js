@@ -1,4 +1,28 @@
 /**
+ * Returns the text after the command prefix, or null when the message is not addressed to the bot.
+ * @param {unknown} message
+ * @param {string} prefix
+ * @returns {string | null}
+ */
+export function extractPrefixedText (message, prefix) {
+  if (typeof message !== 'string') {
+    return null
+  }
+
+  const text = message.trim()
+  if (!text.startsWith(prefix)) {
+    return null
+  }
+
+  const remainder = text.slice(prefix.length)
+  if (remainder.length > 0 && !remainder.startsWith(' ')) {
+    return null
+  }
+
+  return remainder.trim()
+}
+
+/**
  * Parses a prefixed application command from untrusted chat text.
  *
  * @param {unknown} message

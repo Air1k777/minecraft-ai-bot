@@ -1,7 +1,9 @@
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1'])
 const AUTH_MODES = new Set(['offline', 'microsoft'])
 const LOG_LEVELS = new Set(['error', 'warn', 'info', 'debug'])
+const AI_PROVIDERS = new Set(['ollama'])
 const UUID_PATTERN = /^[0-9a-f]{32}$/
+const AI_MODEL_PATTERN = /^[A-Za-z0-9._:-]{1,80}$/
 
 export class ConfigError extends Error {
   constructor (message) {
@@ -65,6 +67,50 @@ function requireNonEmpty (value, name) {
   return value
 }
 
+function readInteger (env, name, fallback, min, max) {
+  const raw = readString(env, name, String(fallback))
+  if (!/^-?\d+$/.test(raw)) {
+    throw new ConfigError(`${name} must be an integer between ${min} and ${max}.`)
+  }
+
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new ConfigError(`${name} must be an integer between ${min} and ${max}.`)
+  }
+
+  return value
+}
+
+function readNumber (env, name, fallback, min, max) {
+  const raw = readString(env, name, String(fallback))
+  const value = Number(raw)
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new ConfigError(`${name} must be a number between ${min} and ${max}.`)
+  }
+  return value
+}
+
+function validateAiBaseUrl (value) {
+  let parsed
+  try {
+    parsed = new URL(value)
+  } catch {
+    throw new ConfigError('AI_BASE_URL must be a valid HTTP or HTTPS URL.')
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new ConfigError('AI_BASE_URL must be a valid HTTP or HTTPS URL.')
+  }
+  if (parsed.username || parsed.password) {
+    throw new ConfigError('AI_BASE_URL must not include credentials.')
+  }
+  if (!parsed.hostname) {
+    throw new ConfigError('AI_BASE_URL must include a hostname.')
+  }
+
+  return parsed.origin
+}
+
 function validatePrefix (prefix) {
   if (!prefix.startsWith('!') || prefix.length < 2 || prefix.length > 16) {
     throw new ConfigError('COMMAND_PREFIX must start with ! and be 2 to 16 characters long.')
@@ -107,7 +153,22 @@ export function loadConfig (env = process.env, options = {}) {
     botAuth,
     ownerUuid: null,
     commandPrefix: validatePrefix(readString(env, 'COMMAND_PREFIX', '!bot')),
-    logLevel
+    logLevel,
+    aiEnabled: readBoolean(env, 'AI_ENABLED', false),
+    aiProvider: readString(env, 'AI_PROVIDER', 'ollama').toLowerCase(),
+    aiBaseUrl: validateAiBaseUrl(readString(env, 'AI_BASE_URL', 'http://127.0.0.1:11434')),
+    aiModel: readString(env, 'AI_MODEL', 'qwen3:4b'),
+    aiThinking: readBoolean(env, 'AI_THINKING', false),
+    aiTemperature: readNumber(env, 'AI_TEMPERATURE', 0, 0, 2),
+    aiTimeoutMs: readInteger(env, 'AI_TIMEOUT_MS', 15000, 1000, 120000),
+    aiMaxOutputTokens: readInteger(env, 'AI_MAX_OUTPUT_TOKENS', 150, 16, 512)
+  }
+
+  if (!AI_PROVIDERS.has(config.aiProvider)) {
+    throw new ConfigError('AI_PROVIDER must be ollama.')
+  }
+  if (!AI_MODEL_PATTERN.test(config.aiModel)) {
+    throw new ConfigError('AI_MODEL contains unsupported characters.')
   }
 
   if (config.clientVersion !== '26.1') {
@@ -136,6 +197,32 @@ export function loadConfig (env = process.env, options = {}) {
   }
 
   return config
+}
+
+/**
+ * Loads only the AI settings needed by the optional Ollama smoke test.
+ * @param {NodeJS.ProcessEnv} [env]
+ */
+export function loadAiConfig (env = process.env) {
+  const aiProvider = readString(env, 'AI_PROVIDER', 'ollama').toLowerCase()
+  const aiModel = readString(env, 'AI_MODEL', 'qwen3:4b')
+
+  if (!AI_PROVIDERS.has(aiProvider)) {
+    throw new ConfigError('AI_PROVIDER must be ollama.')
+  }
+  if (!AI_MODEL_PATTERN.test(aiModel)) {
+    throw new ConfigError('AI_MODEL contains unsupported characters.')
+  }
+
+  return {
+    aiProvider,
+    aiBaseUrl: validateAiBaseUrl(readString(env, 'AI_BASE_URL', 'http://127.0.0.1:11434')),
+    aiModel,
+    aiThinking: readBoolean(env, 'AI_THINKING', false),
+    aiTemperature: readNumber(env, 'AI_TEMPERATURE', 0, 0, 2),
+    aiTimeoutMs: readInteger(env, 'AI_TIMEOUT_MS', 15000, 1000, 120000),
+    aiMaxOutputTokens: readInteger(env, 'AI_MAX_OUTPUT_TOKENS', 150, 16, 512)
+  }
 }
 
 /**

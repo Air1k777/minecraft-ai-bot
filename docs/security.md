@@ -15,7 +15,7 @@ Untrusted runtime inputs:
 - Minecraft chat
 - Player names and UUIDs from packets
 - Server messages
-- Future AI output
+- AI output
 
 The Minecraft server directory is out of scope and must not be modified.
 
@@ -115,8 +115,15 @@ not run. Direct dependencies remain pinned to `mineflayer@4.39.1` and
 Phase 1 does not use Mineflayer Microsoft login, which reduces exposure to that
 auth path, but the vulnerable transitive packages are still installed.
 
-## Future AI prompt injection protection
+## AI prompt injection protection
 
-Later AI output must be treated as untrusted JSON and passed through the same
-allowlist, argument validation, and emergency stop path. Model text must never
-become code, shell commands, or Mineflayer property names.
+AI output is untrusted JSON. The model may select only `follow`, `stop`,
+`jump`, `look`, `status`, or `none`. Unknown actions, extra properties, and
+malformed responses are rejected. Model text never becomes code, shell
+commands, or Mineflayer property names.
+
+The Ollama endpoint comes only from configuration. Player messages cannot
+change it. Unauthorized chat is never sent to Ollama. Generated replies are
+validated before public chat and cannot start with `/` or the command prefix.
+
+`!bot stop` cancels in-flight AI work and discards late responses.

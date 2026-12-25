@@ -1,17 +1,15 @@
 # Minecraft AI Bot
 
-Autonomous Minecraft Java bot with explicitly approved actions. Phase 1 connects
+Autonomous Minecraft Java bot with explicitly approved actions. The bot connects
 to the existing Paper 26.2 server, accepts commands only from one authorized
-player UUID, and performs a small set of safe chat and movement actions.
-
-Natural-language AI control is planned for a later phase and is not implemented.
+player UUID, and can interpret natural-language instructions through a local
+Ollama model.
 
 ## Current status
 
-Phase 1 code is implemented and covered by automated tests. Live connection and
-chat receipt have been observed. Command execution, movement, and following
-still need to be verified on the real server. Phase 1 is not complete until
-that live checklist passes.
+Phase 1 live connection, chat, and UUID-authorized commands are working in the
+operator environment. Phase 2 adds optional natural-language control. Live
+Minecraft AI conversation still needs a gameplay pass after these changes.
 
 ## Technology stack
 
@@ -23,7 +21,8 @@ that live checklist passes.
 - Native Node.js `--env-file` support
 - Native Node.js test runner
 
-Ollama, SQLite, and Tailscale are documented for later phases and are not installed.
+Phase 2 uses a separately installed Ollama service. SQLite and Tailscale remain
+later-phase work and are not installed.
 
 ## Requirements
 
@@ -33,6 +32,7 @@ Ollama, SQLite, and Tailscale are documented for later phases and are not instal
 - Existing Paper 26.2 server on `127.0.0.1:25565` with `online-mode=true`
 - A separate legitimate Minecraft Java account for the bot
 - The bot account must be allowed to join the Paper server
+- Ollama, if natural-language control is enabled
 
 Do not modify the Minecraft server, disable online mode, install server plugins,
 or give the bot operator permissions.
@@ -51,6 +51,7 @@ Edit `.env` and set at least:
 
 - `BOT_USERNAME` to the bot account's Minecraft name
 - `OWNER_UUID` after you identify your own UUID
+- the `AI_*` values from `.env.example` if you want natural-language control
 
 Never put a Microsoft password in `.env`.
 
@@ -181,11 +182,30 @@ formatting. System announcements, other players, and the bot's own messages are
 ignored. `!bot stop` is never blocked by the ordinary rate limit, but it still
 requires the owner UUID. Ctrl+C remains available locally.
 
+When `AI_ENABLED=true`, other `!bot` messages such as `!bot come with me` are
+sent to Ollama. Direct commands still bypass the model. Ordinary chat without
+`!bot` is ignored.
+
+## Local AI
+
+Install Ollama separately and keep it on a private endpoint. The bot uses
+`POST /api/chat` and does not install an Ollama SDK.
+
+Add the `AI_*` values from `.env.example` to your existing `.env` file. Do not
+replace the whole file if it already contains your bot settings.
+
+Optional smoke test, without Minecraft:
+
+```powershell
+npm.cmd run test:ai
+```
+
 ## Tests
 
 ```powershell
 npm.cmd test
 npm.cmd run check
+npm.cmd run test:ai
 ```
 
 ## Troubleshooting
@@ -210,12 +230,15 @@ npm.cmd run check
 
 ## Known limitations
 
-- Live command execution, movement, and following still need a full gameplay pass.
+- Live natural-language Minecraft control still needs a gameplay pass.
 - Mineflayer cannot natively join Minecraft 26.2.
 - Pathfinder hazard avoidance is conservative, not perfect.
 - Follow requires the owner to be visible to the bot.
 - Commands are accepted only from public player chat whose sender UUID matches
   `OWNER_UUID`. The application trusts Paper and ViaProxy to provide that UUID.
 - The unauthenticated local proxy session is a local-process risk.
+- The AI can only choose approved Phase 1 actions. Building, mining, and memory
+  are not implemented.
 
-See `docs/architecture.md`, `docs/security.md`, and `docs/phase-1.md` for details.
+See `docs/architecture.md`, `docs/security.md`, `docs/phase-1.md`, and
+`docs/phase-2.md` for details.
