@@ -33,6 +33,7 @@ rejects versions newer than 26.1.
 |---|---|
 | `src/index.js` | Loads configuration, creates the bot, and handles shutdown |
 | `src/identify.js` | Connects without commands so the owner UUID can be copied |
+| `src/minecraft/chatDiagnostics.js` | Temporary identify-mode chat verification diagnostics |
 | `src/config.js` | Validates environment configuration |
 | `src/logger.js` | Console logging and untrusted text sanitization |
 | `src/minecraft/createBot.js` | Creates the Mineflayer client and loads Pathfinder |

@@ -137,6 +137,11 @@ Join the server with your normal Minecraft client, send a public chat message,
 and copy the UUID printed in the bot console. Put that value in `OWNER_UUID`.
 Stop identify mode with Ctrl+C.
 
+Identify mode also prints temporary chat-verification diagnostics. Keep those
+lines when verification is `unverified`. They report whether a signature,
+unsigned replacement, chat session, public key, timestamp, and chain integrity
+were present. They do not print signatures, keys, or tokens.
+
 You can also read your UUID from the Paper server log after you join.
 
 ## Start and stop
@@ -194,7 +199,8 @@ npm.cmd run check
 - Bot cannot join 26.2 directly: keep `PROXY_ENABLED=true` and `MC_CLIENT_VERSION=26.1`.
 - Commands are ignored: confirm the chat is verified, has a sender UUID, and
   that `OWNER_UUID` matches. If ViaProxy does not preserve signed chat
-  verification, commands stay disabled.
+  verification, commands stay disabled. Run `npm.cmd run identify` and keep the
+  `Chat diagnostic` lines from the owner message.
 - Microsoft login: complete device login in the ViaProxy GUI, not in Mineflayer.
 
 ## Install on another computer

@@ -78,7 +78,11 @@ actionable chat. The bot does not fall back to UUID-only authorization if
 ViaProxy fails to preserve verification.
 
 `npm.cmd run identify` prints UUIDs and verification status. It does not
-authorize anyone or execute commands.
+authorize anyone or execute commands. Identify mode also prints temporary
+chat-verification diagnostics: packet type, protocol version, and whether a
+signature, unsigned replacement, sender UUID, chat session, public key, valid
+timestamp, and chain integrity are present. Those logs never include raw
+signatures, cryptographic keys, tokens, or complete packets.
 
 Ctrl+C remains a local emergency stop and does not depend on chat verification.
 

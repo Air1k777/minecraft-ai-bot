@@ -2,6 +2,7 @@ import { loadConfig, ConfigError } from './config.js'
 import { createLogger } from './logger.js'
 import { createBot, describeConnectionError } from './minecraft/createBot.js'
 import { registerBotEvents, logKnownPlayerUuids } from './minecraft/events.js'
+import { attachIdentifyChatDiagnostics } from './minecraft/chatDiagnostics.js'
 import { createActionManager } from './actions/manager.js'
 
 function startIdentify () {
@@ -21,6 +22,7 @@ function startIdentify () {
 
   const { bot, endpoint } = createBot(config)
   logger.info(`Connecting to ${endpoint.label}`)
+  attachIdentifyChatDiagnostics(bot, logger)
 
   const chat = { send () { return false } }
   const actions = createActionManager({ bot, logger, chat })

@@ -10,6 +10,7 @@
 - Conservative Pathfinder movement
 - Follow, look, jump, and emergency stop
 - UUID identification mode
+- Temporary identify-mode diagnostics for signed-chat verification
 - Automated tests for security and command behavior
 
 ## Manual testing checklist
@@ -50,7 +51,9 @@ Complete this only after ViaProxy and `.env` are configured.
 
 ## Outstanding issues
 
-- Live connection, authentication, chat, movement, and following are unverified.
+- Live connection and chat receipt have been observed by the operator. Signed-chat
+  verification currently reports `unverified` for owner chat and is under diagnosis.
+- Live movement and following are unverified.
 - `npm audit` reports moderate transitive `uuid` advisories.
 - This implementation environment had Node.js 22.17.0 on PATH; the project
   target remains Node.js 24 LTS.
