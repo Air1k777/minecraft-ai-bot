@@ -23,7 +23,49 @@ function toBigInt (value) {
   if (typeof value === 'string' && /^-?\d+$/.test(value)) {
     return BigInt(value)
   }
+
+  // minecraft-protocol/protodef stores i64 timestamps as a two-part array
+  // with valueOf() returning a bigint. Live packets use that form.
+  if (value && typeof value === 'object') {
+    if (typeof value.valueOf === 'function') {
+      const converted = value.valueOf()
+      if (typeof converted === 'bigint') {
+        return converted
+      }
+      if (typeof converted === 'number' && Number.isFinite(converted)) {
+        return BigInt(Math.trunc(converted))
+      }
+    }
+
+    if (Array.isArray(value) && value.length === 2) {
+      const high = Number(value[0])
+      const low = Number(value[1])
+      if (Number.isInteger(high) && Number.isInteger(low)) {
+        return BigInt.asIntN(64, (BigInt(high) << 32n) | BigInt.asUintN(32, BigInt(low)))
+      }
+    }
+  }
+
   return null
+}
+
+function protocolFailureReasons (summary) {
+  const reasons = []
+  if (!summary.signaturePresent) {
+    reasons.push('missing signature')
+  }
+  if (summary.unsignedReplacementPresent) {
+    reasons.push('unsigned replacement content')
+  }
+  if (!summary.chainIntegrityAvailable) {
+    reasons.push('missing chat session')
+  } else if (!summary.chainIntegrityValid) {
+    reasons.push('invalid chat chain')
+  }
+  if (!summary.timestampValid) {
+    reasons.push(`timestamp ${summary.timestampStatus}`)
+  }
+  return reasons
 }
 
 function normalizeUuidKey (value) {
@@ -89,7 +131,7 @@ export function summarizePlayerChatPacket (packet, context = {}) {
   const nowMs = BigInt(context.nowMs ?? Date.now())
   const status = timestampStatus(timestamp, nowMs)
 
-  return {
+  const summary = {
     packetType: 'player_chat',
     protocolVersion: context.protocolVersion ?? null,
     minecraftVersion: context.minecraftVersion ?? null,
@@ -103,8 +145,11 @@ export function summarizePlayerChatPacket (packet, context = {}) {
     timestampStatus: status,
     timestampValid: status === 'valid',
     chainIntegrityAvailable: Boolean(session),
-    chainIntegrityValid: session ? session.hasChainIntegrity === true : false
+    chainIntegrityValid: session ? session.hasChainIntegrity === true : false,
+    failureReasons: []
   }
+  summary.failureReasons = protocolFailureReasons(summary)
+  return summary
 }
 
 /**
@@ -126,7 +171,8 @@ export function formatChatDiagnosticLines (summary) {
     `Chat diagnostic timestamp status: ${summary.timestampStatus}`,
     `Chat diagnostic timestamp valid: ${summary.timestampValid}`,
     `Chat diagnostic chain integrity available: ${summary.chainIntegrityAvailable}`,
-    `Chat diagnostic chain integrity valid before verify: ${summary.chainIntegrityValid}`
+    `Chat diagnostic chain integrity valid before verify: ${summary.chainIntegrityValid}`,
+    `Chat diagnostic verification blocked by: ${summary.failureReasons.length > 0 ? summary.failureReasons.join(', ') : 'none detected before signature check'}`
   ]
 }
 

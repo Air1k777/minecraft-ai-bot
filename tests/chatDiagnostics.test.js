@@ -59,8 +59,25 @@ describe('chat verification diagnostics', () => {
     assert.equal(summary.chatSessionPresent, true)
     assert.equal(summary.publicKeyPresent, true)
     assert.equal(summary.chainIntegrityValid, true)
+    assert.equal(summary.failureReasons.includes('unsigned replacement content'), true)
     assert.equal(JSON.stringify(summary).includes('070707'), false)
     assert.equal(JSON.stringify(summary).includes('filtered'), false)
+  })
+
+  it('reads protodef i64 timestamp pairs used by live packets', () => {
+    const nowMs = Date.now()
+    const timestamp = [Math.floor(nowMs / 2 ** 32), nowMs >>> 0]
+    timestamp.valueOf = () => BigInt(nowMs)
+
+    const summary = summarizePlayerChatPacket({
+      senderUuid,
+      signature: Buffer.alloc(8, 1),
+      timestamp
+    }, { nowMs })
+
+    assert.equal(summary.timestampPresent, true)
+    assert.equal(summary.timestampValid, true)
+    assert.equal(summary.timestampStatus, 'valid')
   })
 
   it('marks expired and future timestamps as invalid', () => {
@@ -106,7 +123,8 @@ describe('chat verification diagnostics', () => {
       timestampStatus: 'valid',
       timestampValid: true,
       chainIntegrityAvailable: false,
-      chainIntegrityValid: false
+      chainIntegrityValid: false,
+      failureReasons: ['missing chat session']
     })
 
     assert.equal(lines.some((line) => line.includes('signature present: true')), true)
