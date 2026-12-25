@@ -252,7 +252,7 @@ npm.cmd run test:ai
 - Follow and come require the owner to be visible to the bot.
 - Searches only see loaded chunks and a bounded radius.
 - Ore searches report only blocks with Mineflayer line of sight.
-- `goto` requires a loaded, standable destination with supporting terrain.
+- `goto` requires a loaded, standable destination with supporting terrain and enough vertical clearance.
 - Citizens NPCs may appear as player entities and cannot be identified reliably.
 - Commands are accepted only from public player chat whose sender UUID matches
   `OWNER_UUID`. The application trusts Paper and ViaProxy to provide that UUID.

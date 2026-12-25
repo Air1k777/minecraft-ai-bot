@@ -1,7 +1,6 @@
 const HISTORY_LIMIT = 8
-const HORIZONTAL_PROGRESS = 1
-const VERTICAL_PROGRESS = 0.9
-const STAIR_HORIZONTAL_PROGRESS = 0.4
+const MIN_TRAVERSAL_CELLS = 3
+const WINDOW_DISPLACEMENT = 2
 const RETRY_COOLDOWN_MS = 1000
 
 function snapshot (position) {
@@ -17,14 +16,14 @@ function snapshot (position) {
   return { x, y, z }
 }
 
+function cellKey (position) {
+  return `${Math.floor(position.x)},${Math.floor(position.y)},${Math.floor(position.z)}`
+}
+
 function horizontalDistance (left, right) {
   const dx = left.x - right.x
   const dz = left.z - right.z
   return Math.sqrt(dx * dx + dz * dz)
-}
-
-function cellKey (position) {
-  return `${Math.floor(position.x)},${Math.floor(position.y)},${Math.floor(position.z)}`
 }
 
 /**
@@ -62,29 +61,30 @@ export function createRecoveryWatchdog (options) {
     return new Set(history.map(cellKey)).size
   }
 
-  function madeProgress (position, moving) {
-    const current = snapshot(position)
-    if (!current || history.length === 0) {
+  function madeProgress (moving) {
+    if (history.length === 0) {
       return true
     }
     if (moving === false) {
       return false
     }
 
-    const origin = history[0]
-    const horizontal = horizontalDistance(origin, current)
-    const vertical = Math.abs(current.y - origin.y)
-    if (horizontal >= HORIZONTAL_PROGRESS) {
+    // History survives one-block hops. A-B-A-B motion stays inside a 1-block
+    // window, while detours, stairs, and ordinary travel leave that window.
+    if (uniqueCells() >= MIN_TRAVERSAL_CELLS) {
       return true
     }
-    if (vertical >= VERTICAL_PROGRESS && horizontal >= STAIR_HORIZONTAL_PROGRESS) {
-      return true
-    }
-    return uniqueCells() >= 3 && horizontal >= 0.8
+    return horizontalDistance(history[0], history[history.length - 1]) >= WINDOW_DISPLACEMENT
   }
 
   function noteProgress (position) {
     lastProgressAt = now()
+    if (history.length === 0) {
+      remember(position)
+    }
+  }
+
+  function clearHistory (position) {
     history = []
     remember(position)
   }
@@ -93,7 +93,8 @@ export function createRecoveryWatchdog (options) {
     reset (position) {
       retries = 0
       lastRetryAt = 0
-      noteProgress(position)
+      lastProgressAt = now()
+      clearHistory(position)
     },
     noteProgress,
     getRetries () {
@@ -105,13 +106,14 @@ export function createRecoveryWatchdog (options) {
      */
     check (state) {
       if (state.waiting) {
-        noteProgress(state.position)
+        lastProgressAt = now()
+        clearHistory(state.position)
         return 'waiting'
       }
 
       remember(state.position)
 
-      if (madeProgress(state.position, state.moving)) {
+      if (madeProgress(state.moving)) {
         noteProgress(state.position)
         return 'progress'
       }
@@ -131,8 +133,7 @@ export function createRecoveryWatchdog (options) {
       retries += 1
       lastRetryAt = now()
       lastProgressAt = now()
-      history = []
-      remember(state.position)
+      clearHistory(state.position)
       return 'stuck'
     }
   }

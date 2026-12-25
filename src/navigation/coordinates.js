@@ -74,6 +74,57 @@ function hasWalkableStep (shapes) {
   return shapes.some((shape) => shape[4] <= 0.55 && shapeArea(shape) >= 0.45)
 }
 
+const PLAYER_HEIGHT = 1.8
+const MIN_SUPPORT_AREA = 0.45
+
+function walkableTop (block) {
+  const shapes = collisionShapes(block)
+  if (!shapes || shapes.length === 0) {
+    return 0
+  }
+  return shapes.reduce((highest, shape) => {
+    if (shapeArea(shape) < MIN_SUPPORT_AREA) {
+      return highest
+    }
+    return Math.max(highest, shape[4])
+  }, 0)
+}
+
+function standingSurfaceY (feetPos, feet, below) {
+  if (feetOccupancy(feet) === 'ok' && walkableTop(feet) > 0) {
+    return feetPos.y + walkableTop(feet)
+  }
+  return (feetPos.y - 1) + walkableTop(below)
+}
+
+function clearanceBlocks (standingY) {
+  const startY = Math.floor(standingY)
+  const endY = Math.floor(standingY + PLAYER_HEIGHT - 1e-6)
+  const levels = []
+  for (let y = startY; y <= endY; y += 1) {
+    levels.push(y)
+  }
+  return levels
+}
+
+function collisionIntersectsPlayer (block, blockY, standingY) {
+  const localMin = Math.max(0, standingY - blockY)
+  const localMax = Math.min(1, standingY + PLAYER_HEIGHT - blockY)
+  if (localMax <= localMin) {
+    return false
+  }
+
+  const shapes = collisionShapes(block)
+  if (block.boundingBox === 'empty' || (shapes && shapes.length === 0)) {
+    return false
+  }
+  if (!shapes) {
+    return block.boundingBox === 'block'
+  }
+
+  return shapes.some((shape) => shape[4] > localMin + 1e-6 && shape[1] < localMax - 1e-6)
+}
+
 /**
  * Feet may occupy air or a conservative partial surface such as a bottom slab
  * or the lower step of stairs. Full cubes, fences, doors, and liquids are rejected.
@@ -198,12 +249,42 @@ export function inspectDestination (bot, target) {
     return { ok: false, reason: 'unloaded' }
   }
 
-  const checks = [feetOccupancy(feet), headOccupancy(head), supportingTerrain(below)]
-  if (checks.includes('unknown')) {
+  const occupancy = [feetOccupancy(feet), headOccupancy(head), supportingTerrain(below)]
+  if (occupancy.includes('unknown')) {
     return { ok: false, reason: 'unknown' }
   }
-  if (checks.includes('unsafe')) {
+  if (occupancy.includes('unsafe')) {
     return { ok: false, reason: 'unsafe' }
+  }
+  if (collisionUnknown(feet) || collisionUnknown(head) || collisionUnknown(below)) {
+    return { ok: false, reason: 'unknown' }
+  }
+
+  const standingY = standingSurfaceY(feetPos, feet, below)
+  if (!Number.isFinite(standingY) || standingY + PLAYER_HEIGHT - 1e-6 > bounds.maxY + 1) {
+    return { ok: false, reason: 'unsafe' }
+  }
+
+  for (const y of clearanceBlocks(standingY)) {
+    if (y < bounds.minY || y > bounds.maxY) {
+      return { ok: false, reason: 'unsafe' }
+    }
+    const block = y === feetPos.y
+      ? feet
+      : y === feetPos.y + 1
+        ? head
+        : y === feetPos.y - 1
+          ? below
+          : readBlock(bot, feetPos.offset(0, y - feetPos.y, 0))
+    if (!block) {
+      return { ok: false, reason: 'unloaded' }
+    }
+    if (collisionUnknown(block)) {
+      return { ok: false, reason: 'unknown' }
+    }
+    if (isHazardOrLiquid(block) || collisionIntersectsPlayer(block, y, standingY)) {
+      return { ok: false, reason: 'unsafe' }
+    }
   }
 
   return { ok: true }

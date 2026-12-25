@@ -68,9 +68,11 @@ Waiting inside follow range is not treated as being stuck.
 `!bot goto` accepts exactly three signed integers. The destination must be in
 the current dimension, within `NAVIGATION_MAX_DISTANCE`, loaded, and standable:
 the feet and head spaces must be occupiable, the block below must provide
-supporting collision, and known hazards or liquids are rejected. Slabs and
-stairs are accepted only when their collision shapes leave a conservative
-standing surface. Unknown or unloaded block data is rejected. Coordinates typed
+supporting collision, and known hazards or liquids are rejected. Standing
+surface height is taken from collision shapes, and additional vertical blocks
+are checked when a slab or stair raises the player. A bottom slab under a
+ceiling two blocks above the destination is rejected when usable clearance is
+only 1.5 blocks. Unknown or unloaded block data is rejected. Coordinates typed
 in public chat are visible to other players. The AI cannot invent coordinates.
 `goto` remains a direct command.
 
@@ -82,9 +84,10 @@ reachable blocks, and sprinting remain enabled.
 
 If the bot is trying to move and makes no meaningful progress for about 5
 seconds, it clears controls and requests a fresh route, up to 3 times. Progress
-means horizontal movement of about 1 block, a stair-like climb, or travel
-through several distinct block positions. Jumping in place and short
-oscillation do not reset the stuck timer. Repeated Pathfinder failure events
+means travel through several distinct block positions or leaving a two-block
+movement window. Jumping in place and persistent A-B-A-B movement between two
+nearby positions do not reset the stuck timer. The recent movement history is
+bounded and is not cleared by a single one-block hop. Repeated Pathfinder failure events
 cannot burn through the retry limit during the recovery cooldown. After the
 retry limit is exhausted, the bot stops and reports that no safe path was
 found.
@@ -103,7 +106,8 @@ controls, listeners' active objective, and watchdog timers.
   which require Mineflayer `canSeeBlock`.
 - Ore candidate collection is bounded; a large number of hidden ores can still
   hide a farther visible ore beyond that candidate cap.
-- Destination checks inspect only the feet, head, and supporting blocks.
+- Destination checks inspect the standing surface and the vertical clearance
+  above it, including an extra block when a slab or stair raises the player.
 - No hostile mobs currently loaded does not mean the area is safe.
 - Citizens NPCs may appear as player entities.
 - Hazard avoidance is conservative, not perfect.

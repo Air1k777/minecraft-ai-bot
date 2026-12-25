@@ -197,6 +197,67 @@ describe('navigation', () => {
     assert.equal(inspectDestination(bot, { x: 4, y: 64, z: 1 }).reason, 'unsafe')
   })
 
+  it('rejects a bottom slab with insufficient headroom', () => {
+    const bot = {
+      game: { minY: -64, height: 384 },
+      blockAt: standableBlockAt({
+        '1,64,1': SLAB,
+        '1,66,1': STONE
+      })
+    }
+    assert.equal(inspectDestination(bot, { x: 1, y: 64, z: 1 }).reason, 'unsafe')
+  })
+
+  it('accepts a bottom slab with sufficient headroom', () => {
+    const bot = {
+      game: { minY: -64, height: 384 },
+      blockAt: standableBlockAt({
+        '1,64,1': SLAB
+      })
+    }
+    assert.equal(inspectDestination(bot, { x: 1, y: 64, z: 1 }).ok, true)
+  })
+
+  it('accepts normal full-block supporting terrain', () => {
+    const bot = {
+      game: { minY: -64, height: 384 },
+      blockAt: standableBlockAt()
+    }
+    assert.equal(inspectDestination(bot, { x: 1, y: 64, z: 1 }).ok, true)
+  })
+
+  it('checks stair clearance above the standing surface', () => {
+    const open = {
+      game: { minY: -64, height: 384 },
+      blockAt: standableBlockAt({
+        '3,64,1': STAIRS
+      })
+    }
+    const blocked = {
+      game: { minY: -64, height: 384 },
+      blockAt: standableBlockAt({
+        '3,64,1': STAIRS,
+        '3,66,1': STONE
+      })
+    }
+    assert.equal(inspectDestination(open, { x: 3, y: 64, z: 1 }).ok, true)
+    assert.equal(inspectDestination(blocked, { x: 3, y: 64, z: 1 }).reason, 'unsafe')
+  })
+
+  it('rejects unloaded clearance blocks above a partial surface', () => {
+    const bot = {
+      game: { minY: -64, height: 384 },
+      blockAt (position) {
+        const pos = requireVec3(position)
+        if (pos.x === 1 && pos.y === 66 && pos.z === 1) {
+          return null
+        }
+        return standableBlockAt({ '1,64,1': SLAB })(position)
+      }
+    }
+    assert.equal(inspectDestination(bot, { x: 1, y: 64, z: 1 }).reason, 'unloaded')
+  })
+
   it('parses only integer coordinates', () => {
     assert.equal(parseCoordinate('100'), 100)
     assert.equal(parseCoordinate('-20'), -20)
@@ -254,6 +315,27 @@ describe('navigation', () => {
     assert.equal(result, 'stuck')
   })
 
+  it('treats a following path that changes direction as progress', () => {
+    const clock = createClock()
+    const watchdog = createRecoveryWatchdog({
+      now: clock.now,
+      stuckTimeoutMs: 5000,
+      maxRetries: 3
+    })
+    watchdog.reset({ x: 0, y: 64, z: 0 })
+    const path = [1, 2, 3, 4, 5, 4, 3, 2, 3, 4, 5, 6]
+    let result = 'progress'
+    for (const x of path) {
+      clock.advance(1000)
+      result = watchdog.check({
+        position: { x, y: 64, z: 0 },
+        moving: true
+      })
+    }
+    assert.equal(result, 'progress')
+    assert.equal(watchdog.getRetries(), 0)
+  })
+
   it('treats a legitimate detour as progress', () => {
     const clock = createClock()
     const watchdog = createRecoveryWatchdog({
@@ -301,6 +383,28 @@ describe('navigation', () => {
     clock.advance(3000)
     assert.equal(watchdog.check({ position: { x: 2, y: 64, z: 0 }, moving: true }), 'progress')
     assert.equal(watchdog.getRetries(), 0)
+  })
+
+  it('detects one-block A-B oscillation and bounds recovery', () => {
+    const clock = createClock()
+    const watchdog = createRecoveryWatchdog({
+      now: clock.now,
+      stuckTimeoutMs: 5000,
+      maxRetries: 3
+    })
+    watchdog.reset({ x: 0, y: 64, z: 0 })
+    const results = []
+    for (let i = 0; i < 60; i += 1) {
+      clock.advance(1000)
+      results.push(watchdog.check({
+        position: { x: i % 2 === 0 ? 1 : 0, y: 64, z: 0 },
+        moving: true
+      }))
+    }
+    assert.equal(results.includes('stuck'), true)
+    assert.equal(results.includes('exhausted'), true)
+    assert.equal(watchdog.getRetries(), 3)
+    assert.equal(results.filter((result) => result === 'stuck').length, 3)
   })
 
   it('does not burn retries during the recovery cooldown', () => {
