@@ -71,6 +71,12 @@ export function createLogger (level = 'info') {
     },
     ai (message) {
       write('info', 'AI', message)
+    },
+    navigation (message) {
+      write('info', 'NAVIGATION', message)
+    },
+    observation (message) {
+      write('info', 'OBSERVATION', message)
     }
   }
 }

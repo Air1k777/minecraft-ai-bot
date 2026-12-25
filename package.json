@@ -2,7 +2,7 @@
   "name": "minecraft-ai-bot",
   "version": "0.1.0",
   "private": true,
-  "description": "Autonomous Minecraft bot with explicit, allowlisted actions. Phase 2: local AI interpretation of approved commands.",
+  "description": "Autonomous Minecraft bot with explicit, allowlisted actions. Phase 3: world awareness and conservative navigation.",
   "type": "module",
   "engines": {
     "node": ">=22"

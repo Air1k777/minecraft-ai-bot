@@ -30,6 +30,8 @@ function createHarness (overrides = {}) {
     jump: async () => { calls.push('jump') },
     look: async () => { calls.push('look') },
     follow: () => { calls.push('follow') },
+    come: () => { calls.push('come') },
+    goto: () => { calls.push('goto') },
     stop: () => { calls.push('stop') },
     ...overrides.actions
   }
@@ -73,6 +75,22 @@ describe('command handling', () => {
     const { handler, calls } = createHarness()
     const result = await handler({ senderUuid: null, message: '!bot jump' })
     assert.equal(result.reason, 'missing_sender_uuid')
+    assert.deepEqual(calls, [])
+  })
+
+  it('rejects unexpected follow arguments when AI is disabled', async () => {
+    const { handler, sent } = createHarness()
+    const result = await handler({ senderUuid: ownerUuid, message: '!bot follow Steve' })
+    assert.equal(result.reason, 'unexpected_arguments')
+    assert.match(sent[0], /Malformed command/)
+  })
+
+  it('lets observation commands run without movement', async () => {
+    const { handler, calls, bot } = createHarness()
+    bot.inventory = { slots: Array.from({ length: 46 }, () => null) }
+    bot.registry = { itemsByName: { oak_log: { id: 1 } }, foods: {} }
+    const result = await handler({ senderUuid: ownerUuid, message: '!bot inventory' })
+    assert.equal(result.reason, 'inventory')
     assert.deepEqual(calls, [])
   })
 

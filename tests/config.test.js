@@ -75,6 +75,15 @@ describe('configuration validation', () => {
     assert.equal(config.aiProvider, 'ollama')
     assert.equal(config.aiBaseUrl, 'http://127.0.0.1:11434')
     assert.equal(config.aiModel, 'qwen3:4b')
+    assert.equal(config.observationRadius, 24)
+    assert.equal(config.navigationMaxDistance, 64)
+  })
+
+  it('rejects an oversized observation radius', () => {
+    assert.throws(
+      () => loadConfig({ ...validEnv, OBSERVATION_RADIUS: '200' }),
+      (error) => error instanceof ConfigError && /OBSERVATION_RADIUS/.test(error.message)
+    )
   })
 
   it('rejects a non-HTTP AI endpoint', () => {

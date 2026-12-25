@@ -21,9 +21,11 @@ The Minecraft server directory is out of scope and must not be modified.
 
 ## Allowed capabilities
 
-Phase 1 allowlist:
+Approved commands:
 
-- `help`, `status`, `hello`, `jump`, `look`, `follow`, `stop`
+- `help`, `status`, `hello`, `inventory`, `equipment`, `location`, `players`,
+  `mobs`, `find`, `surroundings`, `jump`, `look`, `follow`, `come`, `goto`,
+  `stop`
 
 Unknown commands are rejected.
 
@@ -89,8 +91,12 @@ security improvement.
 
 ## Emergency stop
 
-`!bot stop` cancels Pathfinder goals, clears control states, and resets action
-state. It does not require AI approval and is exempt from ordinary rate limits.
+`!bot stop` cancels Pathfinder goals, recovery, pending AI work, clears control
+states, and resets action state. It does not require AI approval and is exempt
+from ordinary rate limits.
+
+Exact coordinates stay in the local terminal. Public chat does not include
+the bot's precise position or other players' coordinates.
 
 ## Runtime permission limitations
 
@@ -117,10 +123,11 @@ auth path, but the vulnerable transitive packages are still installed.
 
 ## AI prompt injection protection
 
-AI output is untrusted JSON. The model may select only `follow`, `stop`,
-`jump`, `look`, `status`, or `none`. Unknown actions, extra properties, and
-malformed responses are rejected. Model text never becomes code, shell
-commands, or Mineflayer property names.
+AI output is untrusted JSON. The model may select only approved observation
+and movement actions. Unknown actions, extra properties, unexpected arguments,
+and malformed responses are rejected. Model text never becomes code, shell
+commands, Mineflayer property names, or invented observation results. The AI
+cannot supply navigation coordinates.
 
 The Ollama endpoint comes only from configuration. Player messages cannot
 change it. Unauthorized chat is never sent to Ollama. Generated replies are

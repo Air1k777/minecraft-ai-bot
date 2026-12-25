@@ -69,7 +69,8 @@ Minecraft capability.
 }
 ```
 
-Supported actions: `follow`, `stop`, `jump`, `look`, `status`, `none`.
+Phase 2 actions were `follow`, `stop`, `jump`, `look`, `status`, and `none`.
+Phase 3 adds observation and `come` actions. See `docs/phase-3.md`.
 
 The application validates this JSON independently of Ollama. Follow and look
 always target the original authorized sender.

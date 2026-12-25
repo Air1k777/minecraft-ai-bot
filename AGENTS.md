@@ -14,11 +14,12 @@ internals.
 
 ## Current development phase
 
-**Phase 2 — local AI integration.** Phase 1 connection, authorization, prefixed
-commands, conservative movement, and emergency stop remain required. Phase 2
-adds natural-language interpretation through a configured Ollama endpoint.
-
-Do not implement later phases unless the user explicitly requests that phase.
+**Phase 3A/3B — world awareness and intelligent navigation.** Phase 1
+connection, authorization, prefixed commands, and emergency stop remain
+required. Phase 2 natural-language interpretation remains required. Phase 3
+adds read-only observations and improved Pathfinder navigation. Do not
+implement mining, building, crafting, combat, memory, or later phases unless
+the user explicitly requests that phase.
 
 ## Technology stack
 
@@ -46,6 +47,9 @@ Keep these responsibilities independent:
   through the security layer.
 - **AI layer** (`src/ai/`): Ollama communication, prompt construction, and
   structured response validation.
+- **Observation layer** (`src/observations/`): read-only Minecraft state.
+- **Navigation layer** (`src/navigation/`): conservative movement settings,
+  coordinate checks, and stuck recovery.
 
 Future layers (memory, tasks) must be added as separate modules. The AI
 layer must never receive a Mineflayer bot instance.
@@ -130,6 +134,7 @@ Update the relevant files when behavior changes:
 - `docs/security.md`
 - `docs/phase-1.md`
 - `docs/phase-2.md`
+- `docs/phase-3.md`
 
 Distinguish implemented behavior from planned behavior. Do not claim live
 Minecraft testing that was not performed.

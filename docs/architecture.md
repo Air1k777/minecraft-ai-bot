@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current Phase 2 design and the later phases that
+This document describes the current Phase 3 design and the later phases that
 are planned but not implemented.
 
 ## Current architecture
@@ -14,6 +14,9 @@ Command parser -> authorization / allowlist / rate limit
         +--> direct command ------------------+
         |                                     |
         +--> natural language -> AI layer ----+
+                                              |
+                                              v
+                     Shared action execution -> observations / navigation
                                               |
                                               v
                                Action manager -> Mineflayer + Pathfinder
@@ -52,7 +55,10 @@ rejects versions newer than 26.1.
 | `src/ai/aiSession.js` | One in-flight request, cancellation, and stale-response protection |
 | `src/actions/chat.js` | Sends predefined safe chat |
 | `src/actions/movement.js` | Conservative Pathfinder and look/jump helpers |
-| `src/actions/manager.js` | Action state and cancellation |
+| `src/actions/manager.js` | Action state, navigation lifecycle, and cancellation |
+| `src/actions/executeAction.js` | Shared approved action execution |
+| `src/observations/*` | Read-only inventory, equipment, entity, and block observations |
+| `src/navigation/*` | Conservative movements, coordinate checks, and recovery |
 | `src/security/*` | Authorization, allowlisting, rate limits, chat safety |
 
 There are no memory or task modules yet.
@@ -85,8 +91,9 @@ There are no memory or task modules yet.
 6. Other prefixed natural-language messages go to the AI interpreter when AI is
    enabled.
 7. Ordinary commands are rate limited. `stop` is exempt.
-8. The action manager executes a predefined function. Mineflayer methods are
-   never selected from chat text or model output.
+8. Direct commands and validated AI decisions share `executeApprovedAction`.
+   Mineflayer methods are never selected from chat text or model output.
+9. Observation commands read Minecraft state and do not interrupt navigation.
 
 If original player content or a valid sender UUID cannot be established,
 commands stay disabled. The application trusts Paper and ViaProxy to provide

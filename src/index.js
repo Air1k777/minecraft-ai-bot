@@ -33,7 +33,7 @@ function start () {
   logger.info(`Connecting to ${endpoint.label}`)
 
   const chat = createChatActions({ bot, logger })
-  const actions = createActionManager({ bot, logger, chat })
+  const actions = createActionManager({ bot, logger, chat, config })
   const rateLimiter = createRateLimiter()
   const aiSession = createAiSession()
   const ollamaClient = config.aiEnabled

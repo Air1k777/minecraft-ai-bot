@@ -32,6 +32,8 @@ function createHarness (overrides = {}) {
     jump: async () => { calls.push('jump') },
     look: async () => { calls.push('look') },
     follow: () => { calls.push('follow') },
+    come: () => { calls.push('come') },
+    goto: () => { calls.push('goto') },
     stop: () => { calls.push('stop') },
     ...overrides.actions
   }
@@ -107,7 +109,7 @@ describe('AI command handling', () => {
       currentAction: 'following'
     })
     await handler({ senderUuid: ownerUuid, message: '!bot how much health do you have?' })
-    assert.equal(sent[0], 'Health 18, food 16, action following.')
+    assert.equal(sent[0], 'Health 18/20, food 16/20. Currently following you.')
   })
 
   it('sends a conversational reply when no action is selected', async () => {
@@ -274,6 +276,27 @@ describe('AI command handling', () => {
     assert.equal(result.reason, 'follow_unavailable')
     assert.deepEqual(calls, [])
     assert.equal(sent[0], 'I cannot see you right now.')
+  })
+
+  it('lets observation commands bypass AI', async () => {
+    const { handler, interpretations, bot } = createHarness()
+    bot.inventory = { slots: Array.from({ length: 46 }, () => null) }
+    bot.registry = { itemsByName: {}, foods: {} }
+    const result = await handler({ senderUuid: ownerUuid, message: '!bot inventory' })
+    assert.equal(result.reason, 'inventory')
+    assert.deepEqual(interpretations, [])
+  })
+
+  it('uses deterministic inventory results instead of AI replies', async () => {
+    const { handler, sent, bot } = createHarness({
+      decision: { action: 'inventory', arguments: { item: 'oak_log' }, reply: 'I have 99 oak logs.' }
+    })
+    bot.inventory = { slots: Array.from({ length: 46 }, () => null) }
+    bot.inventory.slots[9] = { name: 'oak_log', count: 4 }
+    bot.registry = { itemsByName: { oak_log: { id: 1 } }, foods: {} }
+    await handler({ senderUuid: ownerUuid, message: '!bot how many oak logs do you have?' })
+    assert.match(sent[0], /4 oak logs/)
+    assert.doesNotMatch(sent[0], /99/)
   })
 
   it('does not treat prompt injection as a system command', async () => {

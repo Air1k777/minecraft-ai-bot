@@ -70,7 +70,7 @@ export function registerBotEvents (options) {
 
   bot.on('respawn', () => {
     options.onInterrupt?.('respawn')
-    actions.stop('respawn')
+    actions.stop('dimension_or_respawn')
     actions.markSpawned()
     logger.info('Bot respawned')
     logger.info(`Position: ${formatPosition(bot)}`)

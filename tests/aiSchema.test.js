@@ -10,6 +10,16 @@ describe('AI response schema', () => {
     assert.equal(result.decision.action, 'follow')
   })
 
+  it('accepts validated optional arguments', () => {
+    const result = validateAiDecision({
+      action: 'inventory',
+      arguments: { item: 'oak_log' },
+      reply: ''
+    })
+    assert.equal(result.ok, true)
+    assert.equal(result.decision.arguments.item, 'oak_log')
+  })
+
   it('rejects unknown actions', () => {
     assert.equal(validateAiDecision({ action: 'mine', reply: 'Digging.' }).reason, 'unknown_action')
   })
@@ -20,6 +30,21 @@ describe('AI response schema', () => {
       reply: 'Hello.',
       target: 'Steve'
     }).reason, 'unexpected_properties')
+  })
+
+  it('rejects unexpected arguments', () => {
+    assert.equal(validateAiDecision({
+      action: 'follow',
+      arguments: { item: 'oak_log' },
+      reply: ''
+    }).reason, 'unexpected_arguments')
+  })
+
+  it('rejects missing find_block arguments', () => {
+    assert.equal(validateAiDecision({
+      action: 'find_block',
+      reply: ''
+    }).reason, 'missing_arguments')
   })
 
   it('rejects nested action objects', () => {
@@ -38,6 +63,14 @@ describe('AI response schema', () => {
       action: 'none',
       reply: 'x'.repeat(201)
     }).reason, 'reply_too_long')
+  })
+
+  it('rejects coordinate arguments', () => {
+    assert.equal(validateAiDecision({
+      action: 'find_block',
+      arguments: { block: 'oak_log', x: '100' },
+      reply: ''
+    }).reason, 'unknown_arguments')
   })
 })
 

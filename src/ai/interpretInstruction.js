@@ -31,6 +31,9 @@ export async function interpretInstruction (options) {
     return { ok: false, reason: parsed.reason, elapsedMs }
   }
 
-  options.logger?.ai?.(`Selected action: ${parsed.decision.action}`)
+  const argumentSummary = Object.keys(parsed.decision.arguments ?? {}).length > 0
+    ? ` ${JSON.stringify(parsed.decision.arguments)}`
+    : ''
+  options.logger?.ai?.(`Selected action: ${parsed.decision.action}${argumentSummary}`)
   return { ok: true, decision: parsed.decision, elapsedMs }
 }

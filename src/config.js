@@ -161,7 +161,14 @@ export function loadConfig (env = process.env, options = {}) {
     aiThinking: readBoolean(env, 'AI_THINKING', false),
     aiTemperature: readNumber(env, 'AI_TEMPERATURE', 0, 0, 2),
     aiTimeoutMs: readInteger(env, 'AI_TIMEOUT_MS', 15000, 1000, 120000),
-    aiMaxOutputTokens: readInteger(env, 'AI_MAX_OUTPUT_TOKENS', 150, 16, 512)
+    aiMaxOutputTokens: readInteger(env, 'AI_MAX_OUTPUT_TOKENS', 200, 16, 512),
+    observationRadius: readInteger(env, 'OBSERVATION_RADIUS', 24, 4, 48),
+    blockSearchRadius: readInteger(env, 'BLOCK_SEARCH_RADIUS', 16, 4, 32),
+    maxSearchResults: readInteger(env, 'MAX_SEARCH_RESULTS', 8, 1, 16),
+    navigationMaxDistance: readInteger(env, 'NAVIGATION_MAX_DISTANCE', 64, 8, 128),
+    navigationTimeoutMs: readInteger(env, 'NAVIGATION_TIMEOUT_MS', 60000, 5000, 180000),
+    navigationStuckTimeoutMs: readInteger(env, 'NAVIGATION_STUCK_TIMEOUT_MS', 5000, 2000, 15000),
+    navigationMaxRetries: readInteger(env, 'NAVIGATION_MAX_RETRIES', 3, 1, 5)
   }
 
   if (!AI_PROVIDERS.has(config.aiProvider)) {
@@ -221,7 +228,7 @@ export function loadAiConfig (env = process.env) {
     aiThinking: readBoolean(env, 'AI_THINKING', false),
     aiTemperature: readNumber(env, 'AI_TEMPERATURE', 0, 0, 2),
     aiTimeoutMs: readInteger(env, 'AI_TIMEOUT_MS', 15000, 1000, 120000),
-    aiMaxOutputTokens: readInteger(env, 'AI_MAX_OUTPUT_TOKENS', 150, 16, 512)
+    aiMaxOutputTokens: readInteger(env, 'AI_MAX_OUTPUT_TOKENS', 200, 16, 512)
   }
 }
 

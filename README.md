@@ -8,8 +8,9 @@ Ollama model.
 ## Current status
 
 Phase 1 live connection, chat, and UUID-authorized commands are working in the
-operator environment. Phase 2 adds optional natural-language control. Live
-Minecraft AI conversation still needs a gameplay pass after these changes.
+operator environment. Phase 2 adds optional natural-language control. Phase 3
+adds read-only world awareness and improved navigation. Live Minecraft
+observation and navigation still need a gameplay pass after these changes.
 
 ## Technology stack
 
@@ -52,6 +53,8 @@ Edit `.env` and set at least:
 - `BOT_USERNAME` to the bot account's Minecraft name
 - `OWNER_UUID` after you identify your own UUID
 - the `AI_*` values from `.env.example` if you want natural-language control
+- the Phase 3 observation and navigation limits from `.env.example` if you want
+  to override the safe defaults
 
 Never put a Microsoft password in `.env`.
 
@@ -169,12 +172,21 @@ Only the configured `OWNER_UUID` may use these public chat commands:
 | Command | Behavior |
 |---|---|
 | `!bot help` | Lists available commands |
-| `!bot status` | Reports health, food, and current action. Position is logged locally and omitted from public chat. |
+| `!bot status` | Reports health, food, and current action from live bot state |
 | `!bot hello` | Sends a predefined greeting |
+| `!bot inventory [item]` | Reports grouped inventory counts from Mineflayer |
+| `!bot equipment` | Reports held items and armor |
+| `!bot location` | Acknowledges the dimension publicly and logs exact coordinates locally |
+| `!bot players` | Reports nearby player entities without precise coordinates |
+| `!bot mobs` | Reports nearby loaded creatures |
+| `!bot find <block>` | Searches loaded blocks in a bounded radius |
+| `!bot surroundings` | Reports a compact local overview |
 | `!bot jump` | Performs one jump and releases the jump control |
 | `!bot look` | Looks at the authorized player if they are visible |
-| `!bot follow` | Follows the authorized player at about 2 blocks |
-| `!bot stop` | Immediately cancels movement and following |
+| `!bot follow` | Continuously follows the authorized player |
+| `!bot come` | Walks to the owner once and stops on arrival |
+| `!bot goto <x> <y> <z>` | Navigates to validated coordinates in the current dimension |
+| `!bot stop` | Immediately cancels movement, following, and recovery |
 
 Commands are accepted only from public player chat sent by `OWNER_UUID`.
 The bot uses the original player-authored message, not LPC or other unsigned
@@ -184,7 +196,9 @@ requires the owner UUID. Ctrl+C remains available locally.
 
 When `AI_ENABLED=true`, other `!bot` messages such as `!bot come with me` are
 sent to Ollama. Direct commands still bypass the model. Ordinary chat without
-`!bot` is ignored.
+`!bot` is ignored. Observation commands work while the bot is following or
+navigating. `!bot goto` coordinates typed in public chat are visible to other
+players.
 
 ## Local AI
 
@@ -230,15 +244,18 @@ npm.cmd run test:ai
 
 ## Known limitations
 
-- Live natural-language Minecraft control still needs a gameplay pass.
+- Live natural-language, observation, and navigation behavior still needs a
+  gameplay pass.
 - Mineflayer cannot natively join Minecraft 26.2.
 - Pathfinder hazard avoidance is conservative, not perfect.
-- Follow requires the owner to be visible to the bot.
+- Follow and come require the owner to be visible to the bot.
+- Searches only see loaded chunks and a bounded radius.
+- Citizens NPCs may appear as player entities and cannot be identified reliably.
 - Commands are accepted only from public player chat whose sender UUID matches
   `OWNER_UUID`. The application trusts Paper and ViaProxy to provide that UUID.
 - The unauthenticated local proxy session is a local-process risk.
-- The AI can only choose approved Phase 1 actions. Building, mining, and memory
-  are not implemented.
+- The AI can only choose approved observation and movement actions. Building,
+  mining, and memory are not implemented.
 
-See `docs/architecture.md`, `docs/security.md`, `docs/phase-1.md`, and
-`docs/phase-2.md` for details.
+See `docs/architecture.md`, `docs/security.md`, `docs/phase-1.md`,
+`docs/phase-2.md`, and `docs/phase-3.md` for details.
