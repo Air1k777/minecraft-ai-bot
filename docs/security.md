@@ -55,10 +55,32 @@ non-loopback proxy host. Error messages do not echo secret values.
 ## Player authorization
 
 Only `OWNER_UUID` may control the bot. Usernames and display names are not
-accepted as identity. If a chat packet has no sender UUID, the command is
-rejected.
+accepted as identity. A sender UUID alone is not enough.
 
-`npm.cmd run identify` prints UUIDs and does not authorize anyone.
+Actionable chat is accepted only when all of these are true:
+
+- The Mineflayer `message` event position is `chat`
+- The fourth event argument, `verified`, is exactly `true`
+- The command text comes from signed player-authored content
+- The sender UUID matches `OWNER_UUID`
+
+Mineflayer 4.39.1 / minecraft-protocol represent 26.1 chat as:
+
+- `plainMessage`: signed player-authored text
+- `unsignedContent`: optional server replacement text
+- `verified`: `true` only when a signature is present, no unsigned replacement
+  exists, and session validation succeeds
+
+Unsigned replacement content is never used as a command source. If signed and
+unsigned content disagree, the message is rejected. System messages and server
+announcements are ignored. Missing, failed, or unverifiable signatures disable
+actionable chat. The bot does not fall back to UUID-only authorization if
+ViaProxy fails to preserve verification.
+
+`npm.cmd run identify` prints UUIDs and verification status. It does not
+authorize anyone or execute commands.
+
+Ctrl+C remains a local emergency stop and does not depend on chat verification.
 
 ## Emergency stop
 

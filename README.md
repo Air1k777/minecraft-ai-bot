@@ -172,8 +172,11 @@ Only the configured `OWNER_UUID` may use these public chat commands:
 | `!bot follow` | Follows the authorized player at about 2 blocks |
 | `!bot stop` | Immediately cancels movement and following |
 
-Commands from other players, unsigned or unidentified chat, and the bot's own
-messages are ignored. `!bot stop` is never blocked by the ordinary rate limit.
+Commands are accepted only from verified signed chat sent by `OWNER_UUID`.
+Unverified messages, unsigned replacement content, system announcements, other
+players, and the bot's own messages are ignored. `!bot stop` is never blocked by
+the ordinary rate limit, but it still requires a verified owner message.
+Ctrl+C remains available locally even if chat verification fails.
 
 ## Tests
 
@@ -189,9 +192,9 @@ npm.cmd run check
 - `OWNER_UUID is required`: run `npm.cmd run identify` and configure your UUID.
 - `Connection refused`: start Paper, then ViaProxy, then the bot.
 - Bot cannot join 26.2 directly: keep `PROXY_ENABLED=true` and `MC_CLIENT_VERSION=26.1`.
-- Commands are ignored: confirm the chat message has a sender UUID and that
-  `OWNER_UUID` matches. If ViaProxy does not preserve sender UUIDs, commands
-  stay disabled.
+- Commands are ignored: confirm the chat is verified, has a sender UUID, and
+  that `OWNER_UUID` matches. If ViaProxy does not preserve signed chat
+  verification, commands stay disabled.
 - Microsoft login: complete device login in the ViaProxy GUI, not in Mineflayer.
 
 ## Install on another computer

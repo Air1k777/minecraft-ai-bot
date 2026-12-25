@@ -54,6 +54,11 @@ export function createCommandHandler (deps) {
       return { handled: false, reason: 'ignored' }
     }
 
+    if (event.verified !== true) {
+      deps.logger.warn(`Rejected command chat: ${event.verified === false ? 'unverified' : 'missing_verification'}`)
+      return { handled: true, reason: event.verified === false ? 'unverified' : 'missing_verification' }
+    }
+
     if (sameUuid(event.senderUuid, deps.bot.uuid)) {
       return { handled: false, reason: 'own_message' }
     }

@@ -47,16 +47,23 @@ function createHarness (overrides = {}) {
 }
 
 describe('command handling', () => {
+  it('executes a verified owner command', async () => {
+    const { handler, calls } = createHarness()
+    const result = await handler({ senderUuid: ownerUuid, message: '!bot follow', verified: true })
+    assert.equal(result.reason, 'follow')
+    assert.deepEqual(calls, ['follow'])
+  })
+
   it('rejects unknown commands from the owner', async () => {
     const { handler, sent } = createHarness()
-    const result = await handler({ senderUuid: ownerUuid, message: '!bot explode' })
+    const result = await handler({ senderUuid: ownerUuid, message: '!bot explode', verified: true })
     assert.equal(result.reason, 'unknown_command')
     assert.match(sent[0], /Unknown command/)
   })
 
   it('rejects unauthorized commands without executing actions', async () => {
     const { handler, calls, sent } = createHarness()
-    const result = await handler({ senderUuid: strangerUuid, message: '!bot follow' })
+    const result = await handler({ senderUuid: strangerUuid, message: '!bot follow', verified: true })
     assert.equal(result.reason, 'unauthorized_uuid')
     assert.deepEqual(calls, [])
     assert.deepEqual(sent, [])
@@ -64,14 +71,14 @@ describe('command handling', () => {
 
   it('rejects commands that lack a sender UUID', async () => {
     const { handler, calls } = createHarness()
-    const result = await handler({ senderUuid: null, message: '!bot jump' })
+    const result = await handler({ senderUuid: null, message: '!bot jump', verified: true })
     assert.equal(result.reason, 'missing_sender_uuid')
     assert.deepEqual(calls, [])
   })
 
   it('rejects malformed commands', async () => {
     const { handler, sent } = createHarness()
-    const result = await handler({ senderUuid: ownerUuid, message: '!bot' })
+    const result = await handler({ senderUuid: ownerUuid, message: '!bot', verified: true })
     assert.equal(result.reason, 'missing_command')
     assert.match(sent[0], /Malformed command/)
   })
@@ -80,8 +87,8 @@ describe('command handling', () => {
     const { handler, sent } = createHarness({
       rateLimiter: createRateLimiter({ max: 1, windowMs: 5000 })
     })
-    await handler({ senderUuid: ownerUuid, message: '!bot hello' })
-    const second = await handler({ senderUuid: ownerUuid, message: '!bot hello' })
+    await handler({ senderUuid: ownerUuid, message: '!bot hello', verified: true })
+    const second = await handler({ senderUuid: ownerUuid, message: '!bot hello', verified: true })
     assert.equal(second.reason, 'rate_limited')
     assert.match(sent.at(-1), /Please wait/)
   })
@@ -90,9 +97,37 @@ describe('command handling', () => {
     const { handler, calls } = createHarness({
       rateLimiter: createRateLimiter({ max: 1, windowMs: 5000 })
     })
-    await handler({ senderUuid: ownerUuid, message: '!bot hello' })
-    const stop = await handler({ senderUuid: ownerUuid, message: '!bot stop' })
+    await handler({ senderUuid: ownerUuid, message: '!bot hello', verified: true })
+    const stop = await handler({ senderUuid: ownerUuid, message: '!bot stop', verified: true })
     assert.equal(stop.reason, 'stop')
+    assert.deepEqual(calls, ['stop'])
+  })
+
+  it('rejects unverified owner commands including emergency stop', async () => {
+    const { handler, calls } = createHarness()
+    const result = await handler({ senderUuid: ownerUuid, message: '!bot stop', verified: false })
+    assert.equal(result.reason, 'unverified')
+    assert.deepEqual(calls, [])
+  })
+
+  it('rejects commands with missing verification status', async () => {
+    const { handler, calls } = createHarness()
+    const result = await handler({ senderUuid: ownerUuid, message: '!bot follow' })
+    assert.equal(result.reason, 'missing_verification')
+    assert.deepEqual(calls, [])
+  })
+
+  it('rejects an invalid sender UUID even when verified', async () => {
+    const { handler, calls } = createHarness()
+    const result = await handler({ senderUuid: 'not-a-uuid', message: '!bot hello', verified: true })
+    assert.equal(result.reason, 'invalid_sender_uuid')
+    assert.deepEqual(calls, [])
+  })
+
+  it('allows a verified owner emergency stop', async () => {
+    const { handler, calls } = createHarness()
+    const result = await handler({ senderUuid: ownerUuid, message: '!bot stop', verified: true })
+    assert.equal(result.reason, 'stop')
     assert.deepEqual(calls, ['stop'])
   })
 
@@ -100,7 +135,8 @@ describe('command handling', () => {
     const { handler, calls } = createHarness()
     const result = await handler({
       senderUuid: '999e4567-e89b-12d3-a456-426614174000',
-      message: '!bot stop'
+      message: '!bot stop',
+      verified: true
     })
     assert.equal(result.reason, 'own_message')
     assert.deepEqual(calls, [])

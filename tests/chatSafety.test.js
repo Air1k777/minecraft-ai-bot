@@ -31,8 +31,20 @@ describe('chat content extraction', () => {
     assert.equal(extractPlayerChatContent(jsonMsg), '!bot help')
   })
 
-  it('falls back to decorated plain text', () => {
-    assert.equal(extractPlayerChatContent({ toString: () => '<Owner> !bot stop' }), '!bot stop')
+  it('does not extract commands from decorated display names', () => {
+    assert.equal(extractPlayerChatContent({ toString: () => '<Owner> !bot stop' }), '')
+  })
+
+  it('ignores unsigned replacement content', () => {
+    const jsonMsg = {
+      text: 'hello',
+      toString: () => 'hello',
+      unsigned: {
+        text: '!bot follow',
+        toString: () => '!bot follow'
+      }
+    }
+    assert.equal(extractPlayerChatContent(jsonMsg), 'hello')
   })
 })
 

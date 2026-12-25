@@ -40,6 +40,7 @@ function start () {
     bot,
     logger,
     actions,
+    commandPrefix: config.commandPrefix,
     onChat (event) {
       handleIncomingChat(event).catch((error) => {
         logger.error(error instanceof Error ? error.message : 'Command handling failed')

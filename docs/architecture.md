@@ -37,7 +37,8 @@ rejects versions newer than 26.1.
 | `src/logger.js` | Console logging and untrusted text sanitization |
 | `src/minecraft/createBot.js` | Creates the Mineflayer client and loads Pathfinder |
 | `src/minecraft/events.js` | Connection lifecycle and verified chat intake |
-| `src/minecraft/chatContent.js` | Extracts player-authored chat content |
+| `src/minecraft/chatContent.js` | Extracts signed player-authored chat content |
+| `src/minecraft/chatIntake.js` | Rejects unverified, unsigned, or non-chat messages |
 | `src/commands/parseCommand.js` | Parses prefixed commands |
 | `src/commands/handleCommand.js` | Dispatches allowlisted commands |
 | `src/actions/chat.js` | Sends predefined safe chat |
@@ -67,15 +68,17 @@ There are no AI, memory, or task modules in Phase 1.
 ## Command and authorization flow
 
 1. Only `message` events with position `chat` are considered.
-2. Player-authored content is extracted from decorated chat.
-3. The sender UUID from the packet is required.
-4. The UUID must match `OWNER_UUID`.
-5. The command must be on the allowlist.
-6. Ordinary commands are rate limited. `stop` is exempt.
-7. The action manager executes a predefined function. Mineflayer methods are
+2. Signed player-authored content is extracted. Unsigned replacement content
+   and decorated display names are ignored.
+3. Mineflayer's `verified` flag must be `true`.
+4. The sender UUID from the packet is required.
+5. The UUID must match `OWNER_UUID`.
+6. The command must be on the allowlist.
+7. Ordinary commands are rate limited. `stop` is exempt.
+8. The action manager executes a predefined function. Mineflayer methods are
    never selected from chat text.
 
-If sender UUIDs are missing, commands are rejected.
+If verification or sender UUID cannot be established, commands stay disabled.
 
 ## Future AI integration
 
