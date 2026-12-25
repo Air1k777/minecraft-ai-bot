@@ -1,0 +1,21 @@
+{
+  "name": "minecraft-ai-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Autonomous Minecraft bot with explicit, allowlisted actions. Phase 1: connection, authorization, and basic commands.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file=.env src/index.js",
+    "dev": "node --watch --env-file=.env src/index.js",
+    "identify": "node --env-file=.env src/identify.js",
+    "test": "node --test",
+    "check": "node scripts/check.js"
+  },
+  "dependencies": {
+    "mineflayer": "4.39.1",
+    "mineflayer-pathfinder": "2.4.5"
+  }
+}

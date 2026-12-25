@@ -1,0 +1,214 @@
+# Minecraft AI Bot
+
+Autonomous Minecraft Java bot with explicitly approved actions. Phase 1 connects
+to the existing Paper 26.2 server, accepts commands only from one authorized
+player UUID, and performs a small set of safe chat and movement actions.
+
+Natural-language AI control is planned for a later phase and is not implemented.
+
+## Current status
+
+Phase 1 code is implemented and covered by automated tests. Live Minecraft
+connection, Microsoft authentication, chat, movement, and following still need
+to be verified on the real server. Phase 1 is not complete until that live
+checklist passes.
+
+## Technology stack
+
+- Node.js 24 LTS is the project target. Mineflayer 4.39.1 requires Node.js 22 or newer.
+- ES modules and modern JavaScript
+- Mineflayer 4.39.1
+- Mineflayer Pathfinder 2.4.5
+- ViaProxy 3.5.1 for protocol translation
+- Native Node.js `--env-file` support
+- Native Node.js test runner
+
+Ollama, SQLite, and Tailscale are documented for later phases and are not installed.
+
+## Requirements
+
+- Windows 11 and PowerShell
+- Node.js 22+ (24 LTS recommended) and npm
+- 64-bit Java 17 or newer for ViaProxy. Temurin 25 is suitable.
+- Existing Paper 26.2 server on `127.0.0.1:25565` with `online-mode=true`
+- A separate legitimate Minecraft Java account for the bot
+- The bot account must be allowed to join the Paper server
+
+Do not modify the Minecraft server, disable online mode, install server plugins,
+or give the bot operator permissions.
+
+## Installation
+
+From the project directory:
+
+```powershell
+cd C:\Users\Airingas\Desktop\studija\minecraft-ai-bot
+npm.cmd install
+Copy-Item .env.example .env
+```
+
+Edit `.env` and set at least:
+
+- `BOT_USERNAME` to the bot account's Minecraft name
+- `OWNER_UUID` after you identify your own UUID
+
+Never put a Microsoft password in `.env`.
+
+## ViaProxy setup
+
+Official Mineflayer 4.39.1 supports Minecraft clients through 26.1. The Paper
+server is 26.2, so the bot connects through a local ViaProxy instance:
+
+```
+Mineflayer 26.1 -> ViaProxy 127.0.0.1:25568 -> Paper 26.2 127.0.0.1:25565
+```
+
+1. Create the runtime folder:
+
+```powershell
+New-Item -ItemType Directory -Force -Path .\runtime\viaproxy
+```
+
+2. Download `ViaProxy-3.5.1.jar` from the official release:
+   https://github.com/ViaVersion/ViaProxy/releases/tag/v3.5.1
+
+3. Place the jar at `runtime\viaproxy\ViaProxy-3.5.1.jar`.
+
+4. Confirm the SHA-256 checksum:
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\runtime\viaproxy\ViaProxy-3.5.1.jar
+```
+
+Expected value:
+
+```
+D2E5A69BEA90E3B5D9E1C8BE182070F9AF22B008D1BA2DDAE998BD3961BE660C
+```
+
+5. Add the bot Microsoft account through the ViaProxy GUI. Account setup is a
+   GUI step; the CLI cannot add accounts.
+
+```powershell
+cd .\runtime\viaproxy
+java -jar .\ViaProxy-3.5.1.jar
+```
+
+In the Accounts tab, add the bot account with Microsoft device login. Do not
+enter the password into this project. After the account is saved, close the GUI.
+
+6. Start the proxy in headless CLI mode:
+
+```powershell
+cd C:\Users\Airingas\Desktop\studija\minecraft-ai-bot
+powershell -ExecutionPolicy Bypass -File .\scripts\start-viaproxy.ps1
+```
+
+The script binds only to `127.0.0.1:25568`, disables frontend online mode, and
+uses the saved ViaProxy account to join the online-mode Paper server. Keep this
+window open.
+
+If a CLI flag is rejected, run:
+
+```powershell
+java -jar .\runtime\viaproxy\ViaProxy-3.5.1.jar cli --extended-help
+```
+
+and compare the output with `scripts\start-viaproxy.ps1`. Do not invent flags.
+
+## Authentication
+
+ViaProxy owns Microsoft authentication. Mineflayer connects to the local proxy
+with `BOT_AUTH=offline` so the account is not authenticated twice.
+
+Because the proxy accepts unauthenticated local clients, it must stay on
+loopback. Any local process that can reach `127.0.0.1:25568` could use the
+authenticated proxy session. Do not bind ViaProxy to `0.0.0.0` or a LAN address.
+
+## Identify your UUID
+
+The bot will not authorize the first player who speaks. Identify your UUID first:
+
+```powershell
+npm.cmd run identify
+```
+
+Join the server with your normal Minecraft client, send a public chat message,
+and copy the UUID printed in the bot console. Put that value in `OWNER_UUID`.
+Stop identify mode with Ctrl+C.
+
+You can also read your UUID from the Paper server log after you join.
+
+## Start and stop
+
+Start ViaProxy first, then:
+
+```powershell
+npm.cmd start
+```
+
+Development watch mode:
+
+```powershell
+npm.cmd run dev
+```
+
+Stop the bot with Ctrl+C. Stop ViaProxy with Ctrl+C in its own window.
+
+There is no automatic reconnect in Phase 1. Restart the bot manually after a
+disconnect.
+
+## Minecraft commands
+
+Only the configured `OWNER_UUID` may use these public chat commands:
+
+| Command | Behavior |
+|---|---|
+| `!bot help` | Lists available commands |
+| `!bot status` | Reports health, food, and current action. Position is logged locally and omitted from public chat. |
+| `!bot hello` | Sends a predefined greeting |
+| `!bot jump` | Performs one jump and releases the jump control |
+| `!bot look` | Looks at the authorized player if they are visible |
+| `!bot follow` | Follows the authorized player at about 2 blocks |
+| `!bot stop` | Immediately cancels movement and following |
+
+Commands from other players, unsigned or unidentified chat, and the bot's own
+messages are ignored. `!bot stop` is never blocked by the ordinary rate limit.
+
+## Tests
+
+```powershell
+npm.cmd test
+npm.cmd run check
+```
+
+## Troubleshooting
+
+- `node: .env: not found`: copy `.env.example` to `.env`.
+- `BOT_USERNAME is required`: set the bot account name in `.env`.
+- `OWNER_UUID is required`: run `npm.cmd run identify` and configure your UUID.
+- `Connection refused`: start Paper, then ViaProxy, then the bot.
+- Bot cannot join 26.2 directly: keep `PROXY_ENABLED=true` and `MC_CLIENT_VERSION=26.1`.
+- Commands are ignored: confirm the chat message has a sender UUID and that
+  `OWNER_UUID` matches. If ViaProxy does not preserve sender UUIDs, commands
+  stay disabled.
+- Microsoft login: complete device login in the ViaProxy GUI, not in Mineflayer.
+
+## Install on another computer
+
+1. Install Node.js 24 LTS and 64-bit Java 17+.
+2. Copy the repository without `node_modules`, `.env`, or `runtime`.
+3. Run `npm.cmd install`.
+4. Repeat the ViaProxy, `.env`, and UUID steps on that computer.
+5. Point `MC_SERVER_HOST` and `MC_SERVER_PORT` at the Paper server.
+
+## Known limitations
+
+- Live gameplay has not been verified in this implementation pass.
+- Mineflayer cannot natively join Minecraft 26.2.
+- Pathfinder hazard avoidance is conservative, not perfect.
+- Follow requires the owner to be visible to the bot.
+- Commands are accepted only from public player chat with a verified sender UUID.
+- The unauthenticated local proxy session is a local-process risk.
+
+See `docs/architecture.md`, `docs/security.md`, and `docs/phase-1.md` for details.

@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Local configuration and secrets
+.env
+.env.local
+*.pem
+
+# Runtime data, authentication caches, and proxy files
+runtime/
+data/
+auth/
+*.jar
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS / editor
+Thumbs.db
+Desktop.ini
+.DS_Store
+.idea/
+.vscode/

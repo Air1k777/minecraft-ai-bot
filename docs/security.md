@@ -1,0 +1,95 @@
+# Security
+
+Security is enforced in application code. Prompt instructions are not a control.
+
+## Security boundaries
+
+Trusted operator actions:
+
+- Editing `.env`
+- Starting ViaProxy with the reviewed PowerShell script
+- Starting or stopping the Node.js process
+
+Untrusted runtime inputs:
+
+- Minecraft chat
+- Player names and UUIDs from packets
+- Server messages
+- Future AI output
+
+The Minecraft server directory is out of scope and must not be modified.
+
+## Allowed capabilities
+
+Phase 1 allowlist:
+
+- `help`, `status`, `hello`, `jump`, `look`, `follow`, `stop`
+
+Unknown commands are rejected.
+
+## Forbidden capabilities
+
+The bot runtime must not provide:
+
+- Arbitrary JavaScript execution
+- Shell or PowerShell execution
+- Arbitrary filesystem or HTTP access
+- Minecraft slash commands or console access
+- Dynamic Mineflayer dispatch such as `bot[userInput]()`
+- Unrestricted forwarding of chat to `bot.chat()`
+
+Outgoing chat is limited to predefined strings and cannot start with `/`.
+
+## Authentication handling
+
+- ViaProxy stores the bot Microsoft account in `runtime/viaproxy/`.
+- Mineflayer does not perform Microsoft login while the proxy is enabled.
+- Microsoft passwords are never requested or stored by this project.
+- `.env`, jars, and ViaProxy saves are gitignored.
+
+## Configuration protection
+
+Startup validation rejects missing owner configuration, invalid ports, and a
+non-loopback proxy host. Error messages do not echo secret values.
+
+## Player authorization
+
+Only `OWNER_UUID` may control the bot. Usernames and display names are not
+accepted as identity. If a chat packet has no sender UUID, the command is
+rejected.
+
+`npm.cmd run identify` prints UUIDs and does not authorize anyone.
+
+## Emergency stop
+
+`!bot stop` cancels Pathfinder goals, clears control states, and resets action
+state. It does not require AI approval and is exempt from ordinary rate limits.
+
+## Runtime permission limitations
+
+The Node.js process still has the permissions of the Windows user who starts it.
+The application simply does not expose those capabilities to Minecraft chat.
+
+## Running without Docker
+
+The bot runs directly on Windows. A compromised dependency or local process
+could access files available to that user. Use a dedicated non-administrator
+Windows account if possible, keep the proxy on loopback, and do not run the bot
+as Administrator.
+
+## Dependency security findings
+
+`npm audit` reported 6 moderate findings from transitive `uuid` packages used by
+Mineflayer authentication libraries (`GHSA-w5hq-g745-h8pq`). The suggested
+`npm audit fix --force` would install an incompatible ancient Mineflayer and was
+not run. Direct dependencies remain pinned to `mineflayer@4.39.1` and
+`mineflayer-pathfinder@2.4.5`.
+
+Phase 1 does not use Mineflayer Microsoft login, which reduces exposure to that
+auth path, but the vulnerable transitive packages are still installed.
+
+## Future AI prompt injection protection
+
+Later AI output must be treated as untrusted JSON and passed through the same
+allowlist, argument validation, and emergency stop path. Model text must never
+become code, shell commands, or Mineflayer property names.
