@@ -8,10 +8,10 @@ Natural-language AI control is planned for a later phase and is not implemented.
 
 ## Current status
 
-Phase 1 code is implemented and covered by automated tests. Live Minecraft
-connection, Microsoft authentication, chat, movement, and following still need
-to be verified on the real server. Phase 1 is not complete until that live
-checklist passes.
+Phase 1 code is implemented and covered by automated tests. Live connection and
+chat receipt have been observed. Command execution, movement, and following
+still need to be verified on the real server. Phase 1 is not complete until
+that live checklist passes.
 
 ## Technology stack
 
@@ -137,10 +137,8 @@ Join the server with your normal Minecraft client, send a public chat message,
 and copy the UUID printed in the bot console. Put that value in `OWNER_UUID`.
 Stop identify mode with Ctrl+C.
 
-Identify mode also prints temporary chat-verification diagnostics. Keep those
-lines when verification is `unverified`. They report whether a signature,
-unsigned replacement, chat session, public key, timestamp, and chain integrity
-were present. They do not print signatures, keys, or tokens.
+Identify mode prints player chat and the sender UUID. It does not execute
+commands or authorize anyone.
 
 You can also read your UUID from the Paper server log after you join.
 
@@ -177,11 +175,11 @@ Only the configured `OWNER_UUID` may use these public chat commands:
 | `!bot follow` | Follows the authorized player at about 2 blocks |
 | `!bot stop` | Immediately cancels movement and following |
 
-Commands are accepted only from verified signed chat sent by `OWNER_UUID`.
-Unverified messages, unsigned replacement content, system announcements, other
-players, and the bot's own messages are ignored. `!bot stop` is never blocked by
-the ordinary rate limit, but it still requires a verified owner message.
-Ctrl+C remains available locally even if chat verification fails.
+Commands are accepted only from public player chat sent by `OWNER_UUID`.
+The bot uses the original player-authored message, not LPC or other unsigned
+formatting. System announcements, other players, and the bot's own messages are
+ignored. `!bot stop` is never blocked by the ordinary rate limit, but it still
+requires the owner UUID. Ctrl+C remains available locally.
 
 ## Tests
 
@@ -197,10 +195,9 @@ npm.cmd run check
 - `OWNER_UUID is required`: run `npm.cmd run identify` and configure your UUID.
 - `Connection refused`: start Paper, then ViaProxy, then the bot.
 - Bot cannot join 26.2 directly: keep `PROXY_ENABLED=true` and `MC_CLIENT_VERSION=26.1`.
-- Commands are ignored: confirm the chat is verified, has a sender UUID, and
-  that `OWNER_UUID` matches. If ViaProxy does not preserve signed chat
-  verification, commands stay disabled. Run `npm.cmd run identify` and keep the
-  `Chat diagnostic` lines from the owner message.
+- Commands are ignored: confirm the sender UUID matches `OWNER_UUID` and that
+  the original player message starts with `!bot`. Run `npm.cmd run identify` to
+  copy the UUID.
 - Microsoft login: complete device login in the ViaProxy GUI, not in Mineflayer.
 
 ## Install on another computer
@@ -213,11 +210,12 @@ npm.cmd run check
 
 ## Known limitations
 
-- Live gameplay has not been verified in this implementation pass.
+- Live command execution, movement, and following still need a full gameplay pass.
 - Mineflayer cannot natively join Minecraft 26.2.
 - Pathfinder hazard avoidance is conservative, not perfect.
 - Follow requires the owner to be visible to the bot.
-- Commands are accepted only from public player chat with a verified sender UUID.
+- Commands are accepted only from public player chat whose sender UUID matches
+  `OWNER_UUID`. The application trusts Paper and ViaProxy to provide that UUID.
 - The unauthenticated local proxy session is a local-process risk.
 
 See `docs/architecture.md`, `docs/security.md`, and `docs/phase-1.md` for details.

@@ -23,7 +23,7 @@ function formatHelp (prefix) {
 }
 
 /**
- * Handles one verified chat message through authorization, allowlisting, and actions.
+ * Handles one player chat message through authorization, allowlisting, and actions.
  *
  * @param {{
  *   config: { ownerUuid: string, commandPrefix: string },
@@ -52,11 +52,6 @@ export function createCommandHandler (deps) {
     const parsed = parseCommand(event.message, deps.config.commandPrefix)
     if (parsed.kind === 'ignore') {
       return { handled: false, reason: 'ignored' }
-    }
-
-    if (event.verified !== true) {
-      deps.logger.warn(`Rejected command chat: ${event.verified === false ? 'unverified' : 'missing_verification'}`)
-      return { handled: true, reason: event.verified === false ? 'unverified' : 'missing_verification' }
     }
 
     if (sameUuid(event.senderUuid, deps.bot.uuid)) {

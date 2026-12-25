@@ -17,6 +17,10 @@ describe('authorization', () => {
     assert.deepEqual(authorizeSender(null, owner), { allowed: false, reason: 'missing_sender_uuid' })
   })
 
+  it('rejects an invalid sender UUID', () => {
+    assert.deepEqual(authorizeSender('not-a-uuid', owner), { allowed: false, reason: 'invalid_sender_uuid' })
+  })
+
   it('rejects an unrecognized player', () => {
     assert.deepEqual(
       authorizeSender('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', owner),

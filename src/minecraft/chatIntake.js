@@ -1,89 +1,47 @@
-import { extractPlayerChatContent, extractUnsignedChatContent } from './chatContent.js'
+import { extractPlayerChatContent } from './chatContent.js'
 
 /**
  * Validates a Mineflayer message event before any command is considered.
- * UUID presence alone is never enough: the message must be player chat with
- * verified signed content.
+ * Identity comes from the packet sender UUID. Unsigned formatting is ignored.
  *
  * @param {{
  *   jsonMsg?: object | null,
  *   position?: string | null,
- *   senderUuid?: string | null,
- *   verified?: boolean | null
+ *   senderUuid?: string | null
  * }} event
  * @returns {{
  *   accepted: boolean,
  *   reason: string,
  *   senderUuid: string | null,
- *   message: string,
- *   verified: boolean | null,
- *   diagnostic?: string
+ *   message: string
  * }}
  */
 export function inspectIncomingChat (event) {
   const senderUuid = event.senderUuid ?? null
-  const verified = event.verified ?? null
-  const signedContent = extractPlayerChatContent(event.jsonMsg)
-  const unsignedContent = extractUnsignedChatContent(event.jsonMsg)
+  const message = extractPlayerChatContent(event.jsonMsg)
 
   if (event.position !== 'chat') {
     return {
       accepted: false,
       reason: 'system_or_non_chat',
       senderUuid,
-      message: signedContent,
-      verified
+      message
     }
   }
 
-  if (unsignedContent && unsignedContent !== signedContent) {
+  if (!message) {
     return {
       accepted: false,
-      reason: 'signed_unsigned_disagreement',
+      reason: 'missing_player_content',
       senderUuid,
-      message: signedContent,
-      verified,
-      diagnostic: 'Signed chat content disagrees with unsigned replacement content.'
-    }
-  }
-
-  if (unsignedContent) {
-    return {
-      accepted: false,
-      reason: 'unsigned_replacement_content',
-      senderUuid,
-      message: signedContent,
-      verified,
-      diagnostic: 'Unsigned replacement content is present and cannot authorize commands.'
-    }
-  }
-
-  if (verified !== true) {
-    return {
-      accepted: false,
-      reason: verified === false ? 'unverified' : 'missing_verification',
-      senderUuid,
-      message: signedContent,
-      verified,
-      diagnostic: 'Chat message verification is missing or failed. ViaProxy may not be preserving signed chat verification.'
-    }
-  }
-
-  if (!signedContent) {
-    return {
-      accepted: false,
-      reason: 'missing_signed_content',
-      senderUuid,
-      message: '',
-      verified
+      message: ''
     }
   }
 
   return {
     accepted: true,
-    reason: 'verified_signed_chat',
+    reason: 'player_chat',
     senderUuid,
-    message: signedContent,
-    verified: true
+    message
   }
 }

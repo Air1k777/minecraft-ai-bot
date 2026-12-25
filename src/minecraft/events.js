@@ -24,6 +24,22 @@ function formatPosition (bot) {
   return `x=${position.x.toFixed(1)} y=${position.y.toFixed(1)} z=${position.z.toFixed(1)}`
 }
 
+function findUsernameByUuid (bot, uuid) {
+  if (!uuid) {
+    return null
+  }
+
+  const wanted = String(uuid).trim().toLowerCase().replace(/-/g, '')
+  for (const player of Object.values(bot.players ?? {})) {
+    const candidate = String(player?.uuid ?? '').trim().toLowerCase().replace(/-/g, '')
+    if (candidate && candidate === wanted) {
+      return player.username ?? null
+    }
+  }
+
+  return null
+}
+
 /**
  * Registers connection lifecycle listeners once per bot instance.
  *
@@ -31,7 +47,7 @@ function formatPosition (bot) {
  *   bot: import('mineflayer').Bot,
  *   logger: ReturnType<import('../logger.js').createLogger>,
  *   actions: ReturnType<import('../actions/manager.js').createActionManager>,
- *   onChat?: (event: { senderUuid: string | null, message: string, verified: boolean }) => void,
+ *   onChat?: (event: { senderUuid: string | null, message: string }) => void,
  *   commandPrefix?: string,
  *   identifyOnly?: boolean
  * }} options
@@ -46,7 +62,9 @@ export function registerBotEvents (options) {
   bot.on('spawn', () => {
     actions.markSpawned()
     logger.info('Bot spawned')
-    logger.info(`Position: ${formatPosition(bot)}`)
+    if (!options.identifyOnly) {
+      logger.info(`Position: ${formatPosition(bot)}`)
+    }
   })
 
   bot.on('respawn', () => {
@@ -86,35 +104,37 @@ export function registerBotEvents (options) {
     }
   })
 
-  bot.on('message', (jsonMsg, position, senderUuid, verified) => {
+  bot.on('message', (jsonMsg, position, senderUuid) => {
     const inspection = inspectIncomingChat({
       jsonMsg,
       position,
-      senderUuid,
-      verified
+      senderUuid
     })
+
+    if (options.identifyOnly) {
+      if (!inspection.accepted) {
+        return
+      }
+
+      const username = findUsernameByUuid(bot, inspection.senderUuid)
+      const chatLine = username
+        ? `${sanitizeLogText(username, 32)}: ${inspection.message}`
+        : inspection.message
+      logger.chat(chatLine)
+      logger.info(`Sender UUID: ${inspection.senderUuid ?? 'unavailable'}`)
+      return
+    }
 
     if (inspection.message) {
       logger.chat(inspection.message)
-    }
-
-    if (options.identifyOnly) {
-      if (position === 'chat') {
-        logger.info(`Observed sender UUID: ${senderUuid ?? 'unavailable'}`)
-        logger.info(`Observed chat verification: ${verified === true ? 'verified' : verified === false ? 'unverified' : 'missing'}`)
-      }
-      return
     }
 
     if (!inspection.accepted) {
       const looksLikeCommand = options.commandPrefix
         ? parseCommand(inspection.message, options.commandPrefix).kind !== 'ignore'
         : false
-      if (looksLikeCommand || inspection.reason === 'signed_unsigned_disagreement' || inspection.reason === 'unsigned_replacement_content') {
+      if (looksLikeCommand) {
         logger.warn(`Rejected chat command: ${inspection.reason}`)
-        if (inspection.diagnostic) {
-          logger.warn(inspection.diagnostic)
-        }
       }
       return
     }
@@ -122,26 +142,8 @@ export function registerBotEvents (options) {
     if (typeof options.onChat === 'function') {
       options.onChat({
         senderUuid: inspection.senderUuid,
-        message: inspection.message,
-        verified: true
+        message: inspection.message
       })
     }
   })
-}
-
-/**
- * Logs currently known player UUIDs without authorizing anyone.
- * @param {import('mineflayer').Bot} bot
- * @param {ReturnType<import('../logger.js').createLogger>} logger
- */
-export function logKnownPlayerUuids (bot, logger) {
-  const players = Object.values(bot.players ?? {})
-  if (players.length === 0) {
-    logger.info('No players are currently listed.')
-    return
-  }
-
-  for (const player of players) {
-    logger.info(`Player ${sanitizeLogText(player.username, 32)} UUID ${player.uuid ?? 'unavailable'}`)
-  }
 }

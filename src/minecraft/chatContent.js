@@ -1,11 +1,11 @@
 /**
- * Reads text from a ChatMessage-like object without using unsigned replacement
- * content or decorated display names.
+ * Reads original player-authored text from a ChatMessage-like object.
+ * Unsigned replacement content and decorated display names are ignored.
  *
  * @param {{ translate?: string, with?: Array<{ toString?: Function }>, text?: unknown, toString?: Function } | null} jsonMsg
  * @returns {string}
  */
-function readSignedText (jsonMsg) {
+function readPlayerText (jsonMsg) {
   if (!jsonMsg) {
     return ''
   }
@@ -27,26 +27,16 @@ function readSignedText (jsonMsg) {
 }
 
 /**
- * Extracts player-authored signed chat content.
- * Unsigned replacement content is ignored.
+ * Extracts original player-authored chat content.
+ * Unsigned LPC or server formatting is never used as a command source.
  *
- * @param {{ unsigned?: object } | null} jsonMsg
+ * @param {{ unsigned?: object, plainMessage?: unknown } | null} jsonMsg
  * @returns {string}
  */
 export function extractPlayerChatContent (jsonMsg) {
-  return readSignedText(jsonMsg)
-}
-
-/**
- * Extracts server-supplied unsigned replacement content when present.
- *
- * @param {{ unsigned?: object } | null} jsonMsg
- * @returns {string}
- */
-export function extractUnsignedChatContent (jsonMsg) {
-  if (!jsonMsg?.unsigned) {
-    return ''
+  if (typeof jsonMsg?.plainMessage === 'string') {
+    return jsonMsg.plainMessage.trim()
   }
 
-  return readSignedText(jsonMsg.unsigned)
+  return readPlayerText(jsonMsg)
 }

@@ -1,7 +1,7 @@
 import { normalizeUuid } from '../config.js'
 
 /**
- * Authorizes a chat sender by authenticated UUID.
+ * Authorizes a chat sender by the server-provided player UUID.
  * Usernames and display names are never treated as proof of identity.
  *
  * @param {string | null | undefined} senderUuid

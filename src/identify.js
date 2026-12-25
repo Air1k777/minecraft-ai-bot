@@ -1,8 +1,7 @@
 import { loadConfig, ConfigError } from './config.js'
 import { createLogger } from './logger.js'
 import { createBot, describeConnectionError } from './minecraft/createBot.js'
-import { registerBotEvents, logKnownPlayerUuids } from './minecraft/events.js'
-import { attachIdentifyChatDiagnostics } from './minecraft/chatDiagnostics.js'
+import { registerBotEvents } from './minecraft/events.js'
 import { createActionManager } from './actions/manager.js'
 
 function startIdentify () {
@@ -18,11 +17,9 @@ function startIdentify () {
 
   const logger = createLogger(config.logLevel)
   logger.info('Starting UUID identification mode')
-  logger.info('Commands are disabled. No player will be authorized automatically.')
+  logger.info('Commands are disabled')
 
   const { bot, endpoint } = createBot(config)
-  logger.info(`Connecting to ${endpoint.label}`)
-  attachIdentifyChatDiagnostics(bot, logger)
 
   const chat = { send () { return false } }
   const actions = createActionManager({ bot, logger, chat })
@@ -32,14 +29,6 @@ function startIdentify () {
     logger,
     actions,
     identifyOnly: true
-  })
-
-  bot.once('spawn', () => {
-    logKnownPlayerUuids(bot, logger)
-  })
-
-  bot.on('playerJoined', (player) => {
-    logger.info(`Player joined ${player.username} UUID ${player.uuid ?? 'unavailable'}`)
   })
 
   bot.once('error', (error) => {

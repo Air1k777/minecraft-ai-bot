@@ -33,13 +33,12 @@ rejects versions newer than 26.1.
 |---|---|
 | `src/index.js` | Loads configuration, creates the bot, and handles shutdown |
 | `src/identify.js` | Connects without commands so the owner UUID can be copied |
-| `src/minecraft/chatDiagnostics.js` | Temporary identify-mode chat verification diagnostics |
 | `src/config.js` | Validates environment configuration |
 | `src/logger.js` | Console logging and untrusted text sanitization |
 | `src/minecraft/createBot.js` | Creates the Mineflayer client and loads Pathfinder |
-| `src/minecraft/events.js` | Connection lifecycle and verified chat intake |
-| `src/minecraft/chatContent.js` | Extracts signed player-authored chat content |
-| `src/minecraft/chatIntake.js` | Rejects unverified, unsigned, or non-chat messages |
+| `src/minecraft/events.js` | Connection lifecycle and player chat intake |
+| `src/minecraft/chatContent.js` | Extracts original player-authored chat content |
+| `src/minecraft/chatIntake.js` | Rejects system, empty, or non-chat messages |
 | `src/commands/parseCommand.js` | Parses prefixed commands |
 | `src/commands/handleCommand.js` | Dispatches allowlisted commands |
 | `src/actions/chat.js` | Sends predefined safe chat |
@@ -68,18 +67,19 @@ There are no AI, memory, or task modules in Phase 1.
 
 ## Command and authorization flow
 
-1. Only `message` events with position `chat` are considered.
-2. Signed player-authored content is extracted. Unsigned replacement content
-   and decorated display names are ignored.
-3. Mineflayer's `verified` flag must be `true`.
-4. The sender UUID from the packet is required.
-5. The UUID must match `OWNER_UUID`.
-6. The command must be on the allowlist.
-7. Ordinary commands are rate limited. `stop` is exempt.
-8. The action manager executes a predefined function. Mineflayer methods are
+1. Only Mineflayer `message` events with position `chat` are considered.
+2. Original player-authored content is extracted. Unsigned LPC formatting and
+   decorated display names are ignored.
+3. The sender UUID from the chat event is required.
+4. The UUID must match `OWNER_UUID`.
+5. The command must be on the allowlist.
+6. Ordinary commands are rate limited. `stop` is exempt.
+7. The action manager executes a predefined function. Mineflayer methods are
    never selected from chat text.
 
-If verification or sender UUID cannot be established, commands stay disabled.
+If original player content or a valid sender UUID cannot be established,
+commands stay disabled. The application trusts Paper and ViaProxy to provide
+the sender UUID.
 
 ## Future AI integration
 
@@ -112,7 +112,8 @@ Phase 1.
 
 - ViaProxy owns Microsoft authentication to avoid double login.
 - Mineflayer uses offline auth only toward the loopback proxy.
-- Authorization uses UUIDs, not usernames or display names.
+- Authorization uses server-provided UUIDs, not usernames or display names.
+- Signed-message verification is not required for Phase 1 command authorization.
 - Position is omitted from public chat.
 - Pathfinder digging, scaffolding, parkour, and 1x1 towers are disabled.
 - Unofficial Mineflayer forks were rejected.

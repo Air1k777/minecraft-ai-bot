@@ -46,6 +46,8 @@ Outgoing chat is limited to predefined strings and cannot start with `/`.
 - Mineflayer does not perform Microsoft login while the proxy is enabled.
 - Microsoft passwords are never requested or stored by this project.
 - `.env`, jars, and ViaProxy saves are gitignored.
+- Paper must keep `online-mode=true`.
+- ViaProxy must remain bound to loopback.
 
 ## Configuration protection
 
@@ -55,36 +57,35 @@ non-loopback proxy host. Error messages do not echo secret values.
 ## Player authorization
 
 Only `OWNER_UUID` may control the bot. Usernames and display names are not
-accepted as identity. A sender UUID alone is not enough.
+accepted as identity. The owner UUID cannot be supplied inside a chat message.
 
 Actionable chat is accepted only when all of these are true:
 
 - The Mineflayer `message` event position is `chat`
-- The fourth event argument, `verified`, is exactly `true`
-- The command text comes from signed player-authored content
+- Original player-authored content is available
+- The sender UUID from the chat event is present and valid
 - The sender UUID matches `OWNER_UUID`
 
-Mineflayer 4.39.1 / minecraft-protocol represent 26.1 chat as:
+The application trusts the configured Paper server, its plugins, and the local
+ViaProxy instance to provide sender identity. Minecraft signed-message
+verification is not required for command authorization.
 
-- `plainMessage`: signed player-authored text
-- `unsignedContent`: optional server replacement text
-- `verified`: `true` only when a signature is present, no unsigned replacement
-  exists, and session validation succeeds
+This UUID trust model is weaker than independently verified signed messages. A
+compromised server, proxy, or plugin could impersonate an authorized player.
 
-Unsigned replacement content is never used as a command source. If signed and
-unsigned content disagree, the message is rejected. System messages and server
-announcements are ignored. Missing, failed, or unverifiable signatures disable
-actionable chat. The bot does not fall back to UUID-only authorization if
-ViaProxy fails to preserve verification.
+LPC and other unsigned formatting may change how a message is displayed. Command
+execution uses the original player-authored text only. Unsigned replacement
+content is ignored and is never parsed for commands. System messages and server
+announcements are ignored. The bot's own messages are ignored.
 
-`npm.cmd run identify` prints UUIDs and verification status. It does not
-authorize anyone or execute commands. Identify mode also prints temporary
-chat-verification diagnostics: packet type, protocol version, and whether a
-signature, unsigned replacement, sender UUID, chat session, public key, valid
-timestamp, and chain integrity are present. Those logs never include raw
-signatures, cryptographic keys, tokens, or complete packets.
+`npm.cmd run identify` prints player chat and sender UUIDs. It does not
+authorize anyone or execute commands.
 
-Ctrl+C remains a local emergency stop and does not depend on chat verification.
+Ctrl+C remains a local emergency stop.
+
+Minecraft permissions and later AI tool permissions remain separate security
+boundaries. Independent signed-message verification may be revisited in a future
+security improvement.
 
 ## Emergency stop
 

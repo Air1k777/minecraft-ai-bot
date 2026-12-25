@@ -84,6 +84,21 @@ Use explicit action registration. Never weaken security to make a feature work.
 Emergency stop (`!bot stop`) must always be available to the authorized owner,
 must not require AI approval, and must not be blocked by ordinary rate limits.
 
+## Player authorization
+
+Authorize commands only by the sender UUID supplied by the player chat event.
+That UUID must match `OWNER_UUID`. Usernames, display names, and formatted chat
+text are never identity.
+
+The application trusts the configured Paper server and local ViaProxy to provide
+sender identity. Minecraft signed-message verification is not required for
+command authorization. Server authentication must remain enabled. ViaProxy must
+remain bound to loopback.
+
+A compromised server, proxy, or plugin could impersonate an authorized player
+under this trust model. Independent signed-message verification may be revisited
+later.
+
 ## Dependency management
 
 - Install only reviewed, official packages required by the current phase.

@@ -46,6 +46,18 @@ describe('chat content extraction', () => {
     }
     assert.equal(extractPlayerChatContent(jsonMsg), 'hello')
   })
+
+  it('keeps the original command when LPC adds an unsigned prefix', () => {
+    const jsonMsg = {
+      text: '!bot follow',
+      toString: () => '!bot follow',
+      unsigned: {
+        text: '[Admin] Lv.25 PlayerName » !bot follow',
+        toString: () => '[Admin] Lv.25 PlayerName » !bot follow'
+      }
+    }
+    assert.equal(extractPlayerChatContent(jsonMsg), '!bot follow')
+  })
 })
 
 describe('log sanitization', () => {
